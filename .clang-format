@@ -1,0 +1,52 @@
+# Awake code style. Checked and applied by format.cmd; needs clang-format 16 or newer.
+#
+# Google C++ style (the most widely used clang-format preset), adapted to what the codebase already does:
+# 4-space indent, 120 columns, access modifiers and case labels flush with their class/switch, and short
+# statements kept on one line.
+Language: Cpp
+BasedOnStyle: Google
+Standard: c++20
+
+# Indentation and width.
+IndentWidth: 4
+ContinuationIndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 120
+AccessModifierOffset: -4
+IndentCaseLabels: false
+NamespaceIndentation: None
+
+# Pointers and references bind to the type: `const wchar_t* name`, `Settings& s`.
+DerivePointerAlignment: false
+PointerAlignment: Left
+
+# Short constructs stay on one line when they fit; anything longer is broken as usual.
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: AllIfsAndElse
+AllowShortLoopsOnASingleLine: true
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortEnumsOnASingleLine: true
+AllowShortBlocksOnASingleLine: Never
+
+# Includes: blocks separated by blank lines keep their order (own header, project headers, system headers) and
+# each block is sorted. Within a block, util/win.h comes first: it sets _WIN32_WINNT and the other Windows macros,
+# and a standard header included before it can define them first (MinGW's <cstdint> does). Then project headers,
+# then system headers. Headers whose order matters otherwise must be separated by a blank line.
+SortIncludes: CaseInsensitive
+IncludeBlocks: Preserve
+IncludeCategories:
+  - Regex: '^"(util/)?win\.h"$'
+    Priority: 1
+  - Regex: '^"'
+    Priority: 2
+  - Regex: '^<'
+    Priority: 3
+
+# Comments and whitespace (Google defaults, stated explicitly).
+SpacesBeforeTrailingComments: 2
+FixNamespaceComments: true
+MaxEmptyLinesToKeep: 1
+InsertNewlineAtEOF: true
+# Line endings follow each file (the repository stores LF; git may check out CRLF on Windows).
+LineEnding: DeriveLF

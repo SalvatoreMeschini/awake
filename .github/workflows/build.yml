@@ -1,0 +1,153 @@
+# Builds and tests the four release flavours on every push and pull request.
+# Pushing a tag such as v1.0.1 also publishes them as a GitHub Release.
+#
+#   msvc-x64     Visual Studio, x64
+#   msvc-arm64   Visual Studio, ARM64 (cross-compiled; tests are built but cannot run on the x64 runner)
+#   mingw-x64    MinGW-w64 GCC (MSYS2 UCRT64), x64
+#   intel-x64    Intel oneAPI icx, x64
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  # Intel's CI installer (see github.com/oneapi-src/oneapi-ci). Update the URL to move to a newer compiler.
+  ONEAPI_URL: https://registrationcenter-download.intel.com/akdlm/IRC_NAS/728c4418-1b40-47a9-ad51-31530fb27c94/intel-oneapi-toolkit-2026.2.0.661_offline.exe
+  ONEAPI_COMPONENTS: intel.oneapi.win.cpp-dpcpp-common
+
+jobs:
+  build:
+    name: ${{ matrix.toolchain }}-${{ matrix.arch }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { toolchain: msvc, arch: x64 }
+          - { toolchain: msvc, arch: arm64 }
+          - { toolchain: mingw, arch: x64 }
+          - { toolchain: intel, arch: x64 }
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $m = Select-String -Path res/resource.h -Pattern '#define AWAKE_VERSION_STR "([^"]+)"'
+          if (-not $m) { throw 'AWAKE_VERSION_STR not found in res/resource.h' }
+          $v = $m.Matches[0].Groups[1].Value
+          if ('${{ github.ref_type }}' -eq 'tag') {
+            if ('${{ github.ref_name }}' -ne "v$v") { throw "Tag ${{ github.ref_name }} does not match AWAKE_VERSION_STR $v in res/resource.h" }
+            $label = "v$v"
+          } else {
+            $label = "v$v-$('${{ github.sha }}'.Substring(0, 7))"
+          }
+          "label=$label" >> $env:GITHUB_OUTPUT
+
+      # --- MinGW ---------------------------------------------------------------------------------------------
+      - name: Install MinGW-w64 GCC
+        if: matrix.toolchain == 'mingw'
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: mingw-w64-ucrt-x86_64-gcc
+
+      - name: Put MinGW on PATH
+        if: matrix.toolchain == 'mingw'
+        shell: pwsh
+        run: Add-Content $env:GITHUB_PATH "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin"
+
+      # --- Intel oneAPI --------------------------------------------------------------------------------------
+      - name: Cache Intel oneAPI
+        if: matrix.toolchain == 'intel'
+        id: oneapi-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            C:\Program Files (x86)\Intel\oneAPI\compiler
+            C:\Program Files (x86)\Intel\oneAPI\setvars.bat
+            C:\Program Files (x86)\Intel\oneAPI\setvars-vcvarsall.bat
+          key: oneapi-${{ env.ONEAPI_URL }}-${{ env.ONEAPI_COMPONENTS }}
+
+      - name: Install Intel oneAPI C++ compiler
+        if: matrix.toolchain == 'intel' && steps.oneapi-cache.outputs.cache-hit != 'true'
+        shell: cmd
+        run: |
+          curl.exe -fsSL --retry 3 -o "%TEMP%\oneapi.exe" "%ONEAPI_URL%" || exit /b 1
+          start /b /wait "" "%TEMP%\oneapi.exe" -s -x -f "%TEMP%\oneapi" --log "%TEMP%\oneapi-extract.log" || exit /b 1
+          "%TEMP%\oneapi\bootstrapper.exe" -s --action install --components=%ONEAPI_COMPONENTS% --eula=accept -p=NEED_VS2017_INTEGRATION=0 -p=NEED_VS2019_INTEGRATION=0 -p=NEED_VS2022_INTEGRATION=0 --log-dir="%TEMP%"
+          if errorlevel 1 exit /b 1
+          rd /s /q "%TEMP%\oneapi"
+
+      # --- Build, test, package ------------------------------------------------------------------------------
+      # "test" builds the release exe, the unit tests and langcheck, runs them (where the runner can), and fills dist\.
+      - name: Build and test
+        shell: cmd
+        run: build.cmd ${{ matrix.toolchain }} ${{ matrix.arch }} release test
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $name = "Awake-${{ steps.version.outputs.label }}-${{ matrix.toolchain }}-${{ matrix.arch }}"
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item -Recurse -LiteralPath "dist\${{ matrix.toolchain }}-${{ matrix.arch }}" -Destination "package\$name"
+          Compress-Archive -Path "package\$name" -DestinationPath "package\$name.zip" -CompressionLevel Optimal
+          "ZIP=package\$name.zip" >> $env:GITHUB_ENV
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.toolchain }}-${{ matrix.arch }}
+          path: ${{ env.ZIP }}
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd assets
+          sha256sum *.zip > SHA256SUMS.txt
+          cat > notes.md <<'EOF'
+          ### Downloads
+
+          All four builds behave the same; pick one for your processor.
+
+          | File | Built with | For |
+          |---|---|---|
+          | `*-mingw-x64.zip` | MinGW-w64 GCC | Most PCs (Intel/AMD, 64-bit) — **recommended** |
+          | `*-msvc-x64.zip` | Visual Studio (MSVC) | Intel/AMD, 64-bit |
+          | `*-msvc-arm64.zip` | Visual Studio (MSVC) | ARM PCs (Snapdragon / Windows on ARM) |
+          | `*-intel-x64.zip` | Intel oneAPI icx | Intel/AMD, 64-bit |
+
+          Unzip anywhere and run `Awake.exe`. `SHA256SUMS.txt` lists the checksums of the zips.
+
+          EOF
+          gh release create "$TAG" *.zip SHA256SUMS.txt --title "Awake $TAG" --notes-file notes.md --generate-notes --verify-tag

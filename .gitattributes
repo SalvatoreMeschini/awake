@@ -1,0 +1,2 @@
+# Git hooks are shell scripts: keep LF even where core.autocrlf would check them out with CRLF.
+.githooks/* text eol=lf

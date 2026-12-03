@@ -1,0 +1,45 @@
+// Awake resources.
+// (C) 2026 Salvatore Meschini. MIT License.
+#pragma code_page(65001)
+
+#include <windows.h>
+#include "resource.h"
+
+LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
+
+IDI_APP ICON "awake.ico"
+
+1 RT_MANIFEST "Awake.manifest"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION AWAKE_VERSION_MAJOR, AWAKE_VERSION_MINOR, AWAKE_VERSION_PATCH, 0
+ PRODUCTVERSION AWAKE_VERSION_MAJOR, AWAKE_VERSION_MINOR, AWAKE_VERSION_PATCH, 0
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+#ifdef _DEBUG
+ FILEFLAGS VS_FF_DEBUG
+#else
+ FILEFLAGS 0x0L
+#endif
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "© 2026 Salvatore Meschini"
+            VALUE "FileDescription", "Awake – keeps your PC awake"
+            VALUE "FileVersion", AWAKE_VERSION_STR
+            VALUE "InternalName", "Awake"
+            VALUE "LegalCopyright", "© 2026 Salvatore Meschini"
+            VALUE "OriginalFilename", "Awake.exe"
+            VALUE "ProductName", "Awake"
+            VALUE "ProductVersion", AWAKE_VERSION_STR
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

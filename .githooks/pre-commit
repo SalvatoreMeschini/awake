@@ -1,0 +1,76 @@
+#!/bin/sh
+# Awake pre-commit hook: refuses a commit whose staged C++ files do not follow .clang-format.
+#
+#   Enable (once per clone):  git config core.hooksPath .githooks
+#   Disable:                  git config --unset core.hooksPath
+#   Skip for one commit:      git commit --no-verify
+#
+# It checks what is staged, not the working copy, so a file that was fixed but not re-added still fails.
+# clang-format 16 or newer comes from $CLANG_FORMAT, then PATH, then LLVM's and Visual Studio's install folders,
+# the same search as format.cmd.
+
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+
+files=$(git diff --cached --name-only --diff-filter=ACMR -- src tests tools res | grep -E '\.(cpp|h|hpp|inl)$')
+[ -n "$files" ] || exit 0
+
+unix_path() {
+    if command -v cygpath >/dev/null 2>&1; then cygpath -u "$1"; else printf '%s\n' "$1"; fi
+}
+
+find_clang_format() {
+    if [ -n "$CLANG_FORMAT" ]; then unix_path "$CLANG_FORMAT"; return; fi
+    command -v clang-format 2>/dev/null && return
+    if [ -n "$PROGRAMFILES" ]; then
+        p="$(unix_path "$PROGRAMFILES")/LLVM/bin/clang-format.exe"
+        [ -f "$p" ] && { printf '%s\n' "$p"; return; }
+    fi
+    pf86=$(printenv 'ProgramFiles(x86)' 2>/dev/null)
+    [ -n "$pf86" ] || return
+    vswhere="$(unix_path "$pf86")/Microsoft Visual Studio/Installer/vswhere.exe"
+    [ -f "$vswhere" ] || return
+    for sub in 'VC\Tools\Llvm\x64\bin\clang-format.exe' 'VC\Tools\Llvm\bin\clang-format.exe'; do
+        p=$("$vswhere" -latest -prerelease -products '*' -find "$sub" 2>/dev/null | head -n 1 | tr -d '\r')
+        [ -n "$p" ] && { unix_path "$p"; return; }
+    done
+}
+
+cf=$(find_clang_format)
+if [ -z "$cf" ] || [ ! -f "$cf" ]; then
+    echo "pre-commit: clang-format not found, so the commit was not checked against .clang-format." >&2
+    echo "  Install LLVM (winget install LLVM.LLVM) or set CLANG_FORMAT, or commit with --no-verify." >&2
+    exit 1
+fi
+major=$("$cf" --version 2>/dev/null | sed -n 's/.*version \([0-9][0-9]*\).*/\1/p' | head -n 1)
+if [ -z "$major" ] || [ "$major" -lt 16 ]; then
+    echo "pre-commit: $cf is too old; .clang-format needs clang-format 16 or newer (set CLANG_FORMAT)." >&2
+    exit 1
+fi
+
+bad=""
+status=0
+echo "$files" | {
+    while IFS= read -r f; do
+        out=$(git show ":$f" | "$cf" --dry-run "--style=file:$root/.clang-format" "--assume-filename=$f" 2>&1)
+        rc=$?
+        n=$(printf '%s\n' "$out" | grep -c ': warning: ')
+        if [ "$rc" -ne 0 ]; then
+            echo "pre-commit: clang-format failed on $f:" >&2
+            printf '%s\n' "$out" >&2
+            status=1
+        elif [ "$n" -gt 0 ]; then
+            line=$(printf '%s\n' "$out" | grep -m 1 ': warning: ' | sed -n 's/.*:\([0-9][0-9]*\):[0-9][0-9]*: warning: .*/\1/p')
+            echo "  $f: $n place(s), first at line $line" >&2
+            bad="$bad $f"
+            status=1
+        fi
+    done
+    if [ -n "$bad" ]; then
+        echo "pre-commit: these staged files do not follow .clang-format. Fix them and stage them again:" >&2
+        echo "  format.cmd fix$(printf '%s' "$bad" | tr '/' '\\')" >&2
+        echo "  git add$bad" >&2
+        echo "(format.cmd fix rewrites the whole file, unstaged changes included. Skip the check: git commit --no-verify)" >&2
+    fi
+    exit $status
+}

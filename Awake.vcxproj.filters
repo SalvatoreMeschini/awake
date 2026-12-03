@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\app">
+      <UniqueIdentifier>{0A1D7E33-5B6C-4E1F-8C3D-2F4A6B7C8D91}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\core">
+      <UniqueIdentifier>{1B2E8F44-6C7D-4F20-9D4E-3A5B7C8D9EA2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\system">
+      <UniqueIdentifier>{2C3F9055-7D8E-4031-AE5F-4B6C8D9EAFB3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\ui">
+      <UniqueIdentifier>{3D40A166-8E9F-4142-BF60-5C7D9EAFB0C4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\ui\settings">
+      <UniqueIdentifier>{4E51B277-9FA0-4253-8071-6D8EAFB0C1D5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\util">
+      <UniqueIdentifier>{5F62C388-A0B1-4364-9182-7E9FB0C1D2E6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Resource Files">
+      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\app\app.cpp">
+      <Filter>Source Files\app</Filter>
+    </ClCompile>
+    <ClCompile Include="src\app\main.cpp">
+      <Filter>Source Files\app</Filter>
+    </ClCompile>
+    <ClCompile Include="src\app\status_text.cpp">
+      <Filter>Source Files\app</Filter>
+    </ClCompile>
+    <ClCompile Include="src\app\tray_icon.cpp">
+      <Filter>Source Files\app</Filter>
+    </ClCompile>
+    <ClCompile Include="src\app\tray_menu.cpp">
+      <Filter>Source Files\app</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\durations.cpp">
+      <Filter>Source Files\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\i18n.cpp">
+      <Filter>Source Files\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\ini.cpp">
+      <Filter>Source Files\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\mode.cpp">
+      <Filter>Source Files\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\schedule.cpp">
+      <Filter>Source Files\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\settings.cpp">
+      <Filter>Source Files\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\system\autostart.cpp">
+      <Filter>Source Files\system</Filter>
+    </ClCompile>
+    <ClCompile Include="src\system\conditions.cpp">
+      <Filter>Source Files\system</Filter>
+    </ClCompile>
+    <ClCompile Include="src\system\keep_awake.cpp">
+      <Filter>Source Files\system</Filter>
+    </ClCompile>
+    <ClCompile Include="src\system\settings_store.cpp">
+      <Filter>Source Files\system</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\about_window.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\controls.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\layout.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\led_icon.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\planner.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\settings\durations_page.cpp">
+      <Filter>Source Files\ui\settings</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\settings\general_page.cpp">
+      <Filter>Source Files\ui\settings</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\settings\keep_awake_page.cpp">
+      <Filter>Source Files\ui\settings</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\settings\page.cpp">
+      <Filter>Source Files\ui\settings</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\settings\pause_page.cpp">
+      <Filter>Source Files\ui\settings</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\settings\schedule_page.cpp">
+      <Filter>Source Files\ui\settings</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\settings\settings_window.cpp">
+      <Filter>Source Files\ui\settings</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\theme.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\window.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="src\util\memory.cpp">
+      <Filter>Source Files\util</Filter>
+    </ClCompile>
+    <ClInclude Include="src\app\app.h">
+      <Filter>Source Files\app</Filter>
+    </ClInclude>
+    <ClInclude Include="src\app\status_text.h">
+      <Filter>Source Files\app</Filter>
+    </ClInclude>
+    <ClInclude Include="src\app\tray_icon.h">
+      <Filter>Source Files\app</Filter>
+    </ClInclude>
+    <ClInclude Include="src\app\tray_menu.h">
+      <Filter>Source Files\app</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\durations.h">
+      <Filter>Source Files\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\i18n.h">
+      <Filter>Source Files\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\ini.h">
+      <Filter>Source Files\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\mode.h">
+      <Filter>Source Files\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\schedule.h">
+      <Filter>Source Files\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\settings.h">
+      <Filter>Source Files\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\system\autostart.h">
+      <Filter>Source Files\system</Filter>
+    </ClInclude>
+    <ClInclude Include="src\system\conditions.h">
+      <Filter>Source Files\system</Filter>
+    </ClInclude>
+    <ClInclude Include="src\system\keep_awake.h">
+      <Filter>Source Files\system</Filter>
+    </ClInclude>
+    <ClInclude Include="src\system\settings_store.h">
+      <Filter>Source Files\system</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\about_window.h">
+      <Filter>Source Files\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\controls.h">
+      <Filter>Source Files\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\layout.h">
+      <Filter>Source Files\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\led_icon.h">
+      <Filter>Source Files\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\planner.h">
+      <Filter>Source Files\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\settings\page.h">
+      <Filter>Source Files\ui\settings</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\settings\pages.h">
+      <Filter>Source Files\ui\settings</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\settings\settings_window.h">
+      <Filter>Source Files\ui\settings</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\theme.h">
+      <Filter>Source Files\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\window.h">
+      <Filter>Source Files\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\util\buildinfo.h">
+      <Filter>Source Files\util</Filter>
+    </ClInclude>
+    <ClInclude Include="src\util\comptr.h">
+      <Filter>Source Files\util</Filter>
+    </ClInclude>
+    <ClInclude Include="src\util\debug.h">
+      <Filter>Source Files\util</Filter>
+    </ClInclude>
+    <ClInclude Include="src\util\dynarray.h">
+      <Filter>Source Files\util</Filter>
+    </ClInclude>
+    <ClInclude Include="src\util\handles.h">
+      <Filter>Source Files\util</Filter>
+    </ClInclude>
+    <ClInclude Include="src\util\win.h">
+      <Filter>Source Files\util</Filter>
+    </ClInclude>
+    <ClInclude Include="src\util\wstr.h">
+      <Filter>Source Files\util</Filter>
+    </ClInclude>
+    <None Include="src\core\strings_en.inc">
+      <Filter>Source Files\core</Filter>
+    </None>
+    <ClInclude Include="res\resource.h">
+      <Filter>Resource Files</Filter>
+    </ClInclude>
+    <ResourceCompile Include="res\Awake.rc">
+      <Filter>Resource Files</Filter>
+    </ResourceCompile>
+    <None Include="res\Awake.manifest">
+      <Filter>Resource Files</Filter>
+    </None>
+    <Image Include="res\awake.ico">
+      <Filter>Resource Files</Filter>
+    </Image>
+  </ItemGroup>
+</Project>
