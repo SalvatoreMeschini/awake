@@ -53,10 +53,10 @@ four zips that all work the same way:
 
 | Zip | For |
 |---|---|
-| `Awake-<version>-mingw-x64.zip` | Most PCs (Intel or AMD, 64-bit). Pick this one if you're not sure. |
-| `Awake-<version>-msvc-x64.zip` | Intel or AMD, 64-bit, built with Visual Studio (MSVC) |
-| `Awake-<version>-msvc-arm64.zip` | ARM PCs (Snapdragon, Windows on ARM) |
-| `Awake-<version>-intel-x64.zip` | Intel or AMD, 64-bit, built with Intel oneAPI |
+| [`Awake-mingw-x64.zip`](https://github.com/salvatoremeschini/awake/releases/latest/download/Awake-mingw-x64.zip) | Most PCs (Intel or AMD, 64-bit). Pick this one if you're not sure. |
+| [`Awake-msvc-x64.zip`](https://github.com/salvatoremeschini/awake/releases/latest/download/Awake-msvc-x64.zip) | Intel or AMD, 64-bit, built with Visual Studio (MSVC) |
+| [`Awake-msvc-arm64.zip`](https://github.com/salvatoremeschini/awake/releases/latest/download/Awake-msvc-arm64.zip) | ARM PCs (Snapdragon, Windows on ARM) |
+| [`Awake-intel-x64.zip`](https://github.com/salvatoremeschini/awake/releases/latest/download/Awake-intel-x64.zip) | Intel or AMD, 64-bit, built with Intel oneAPI |
 
 Unzip it anywhere: there's nothing to install. Then run `Awake.exe`. No window opens; look for the LED in the notification area instead. Windows 11 puts new icons
 in the overflow area (behind the `^` arrow), so the first time you run it Awake shows a short notification to

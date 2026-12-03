@@ -99,14 +99,19 @@ jobs:
         shell: cmd
         run: build.cmd ${{ matrix.toolchain }} ${{ matrix.arch }} release test
 
+      # Release zips carry no version (Awake-mingw-x64.zip), so the README can link to
+      # releases/latest/download/<name> and never needs updating. The folder inside keeps the version.
+      # Builds that are not releases keep the version and commit in the zip name.
       - name: Package
         shell: pwsh
         run: |
-          $name = "Awake-${{ steps.version.outputs.label }}-${{ matrix.toolchain }}-${{ matrix.arch }}"
+          $flavour = "${{ matrix.toolchain }}-${{ matrix.arch }}"
+          $folder = "Awake-${{ steps.version.outputs.label }}-$flavour"
+          $zip = if ('${{ github.ref_type }}' -eq 'tag') { "Awake-$flavour" } else { $folder }
           New-Item -ItemType Directory -Force -Path package | Out-Null
-          Copy-Item -Recurse -LiteralPath "dist\${{ matrix.toolchain }}-${{ matrix.arch }}" -Destination "package\$name"
-          Compress-Archive -Path "package\$name" -DestinationPath "package\$name.zip" -CompressionLevel Optimal
-          "ZIP=package\$name.zip" >> $env:GITHUB_ENV
+          Copy-Item -Recurse -LiteralPath "dist\$flavour" -Destination "package\$folder"
+          Compress-Archive -Path "package\$folder" -DestinationPath "package\$zip.zip" -CompressionLevel Optimal
+          "ZIP=package\$zip.zip" >> $env:GITHUB_ENV
 
       - uses: actions/upload-artifact@v4
         with:
