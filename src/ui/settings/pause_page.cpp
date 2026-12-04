@@ -8,7 +8,7 @@ namespace {
 enum : int { kIdLocked = 1001, kIdAc };
 }
 
-void PausePage::Build() {
+bool PausePage::Build() {
     lblLocked_ = AddTitle(S::SetPauseLocked, 0xE72E);  // padlock
     descLocked_ = AddDesc(S::SetPauseLockedDesc);
     chkLocked_ = AddToggle(S::SetPauseLocked, kIdLocked);
@@ -19,6 +19,7 @@ void PausePage::Build() {
     // On a PC without a battery the option is shown disabled, with a note explaining why.
     ::EnableWindow(chkAc_, battery);
     SetTitleDimmed(lblAc_, !battery);
+    return true;
 }
 
 void PausePage::Load() {

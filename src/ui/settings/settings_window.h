@@ -25,7 +25,8 @@ public:
 
 private:
     LRESULT OnMessage(UINT msg, WPARAM wp, LPARAM lp) override;
-    void CreateControls();
+    // Returns false when a page could not be created (out of window handles, for example).
+    bool CreateControls();
     void Layout();
     // The smallest client size that shows every page without clipping (re-computed when fonts or DPI change).
     void ComputeMinimumSize();
@@ -41,4 +42,5 @@ private:
     PageId current_ = PageId::General;
     int minClientW_ = 0, minClientH_ = 0;
     bool keepDraft_ = false;  // Relocalize: re-create the window without reloading the draft
+    bool shown_ = false;      // Create finished: the position is worth saving when the window closes
 };

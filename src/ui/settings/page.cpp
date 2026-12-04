@@ -34,7 +34,7 @@ bool Page::Create(HWND parent) {
     // WS_GROUP: the arrow keys of the navigation tabs stop here instead of walking into the page.
     title_ = Add(L"STATIC", i18n::Tr(titleId_), SS_LEFT | SS_NOPREFIX | WS_GROUP, ui::kIdHeaderFirst);
     tip_ = ui::CreateTooltip(hwnd_);
-    Build();
+    if (!Build()) return false;
     OnFontsChanged();
     ApplyTheme();
     return true;

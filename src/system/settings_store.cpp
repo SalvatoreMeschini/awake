@@ -73,7 +73,10 @@ SettingsStore::LoadResult SettingsStore::Load(Settings& s) {
             ReadSettings(doc, s);
             return LoadResult::Loaded;
         }
-        if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) return LoadResult::Missing;
+        if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) {
+            missingAtLoad_ = true;
+            return LoadResult::Missing;
+        }
         if (error != ERROR_SHARING_VIOLATION && error != ERROR_LOCK_VIOLATION) break;
         ::Sleep(100);  // briefly locked by a sync or backup tool: try again
     }
@@ -83,23 +86,36 @@ SettingsStore::LoadResult SettingsStore::Load(Settings& s) {
 
 bool SettingsStore::Save(const Settings& s) {
     if (readOnly_) return false;
+    // Nothing was found at load time, so the settings in memory started from the defaults. A file that exists now was
+    // out of reach then (a profile or redirected folder not ready yet at sign-in): keep it rather than replace it.
+    auto unseen = [this](const wchar_t* path) {
+        if (!missingAtLoad_ || !FileExists(path)) return false;
+        readOnly_ = true;
+        return true;
+    };
     ini::Writer w;
     WriteSettings(s, w);
     if (!portable_) {
         WBuf<kMaxPath> p;
         if (AppDataPath(p, true)) path_ = p;
     }
+    if (unseen(path_.c_str())) return false;
     if (w.WriteAtomic(path_.c_str())) {
         readPath_ = path_;
+        missingAtLoad_ = false;
         return true;
     }
     if (portable_) {
         // Read-only media or folder: fall back to the profile.
         WBuf<kMaxPath> p;
-        if (AppDataPath(p, true) && w.WriteAtomic(p.c_str())) {
-            path_ = readPath_ = p;
-            portable_ = false;
-            return true;
+        if (AppDataPath(p, true)) {
+            if (unseen(p.c_str())) return false;
+            if (w.WriteAtomic(p.c_str())) {
+                path_ = readPath_ = p;
+                portable_ = false;
+                missingAtLoad_ = false;
+                return true;
+            }
         }
     }
     return false;

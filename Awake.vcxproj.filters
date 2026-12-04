@@ -72,6 +72,9 @@
     <ClCompile Include="src\system\settings_store.cpp">
       <Filter>Source Files\system</Filter>
     </ClCompile>
+    <ClCompile Include="src\system\tray_promote.cpp">
+      <Filter>Source Files\system</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\about_window.cpp">
       <Filter>Source Files\ui</Filter>
     </ClCompile>
@@ -157,6 +160,9 @@
       <Filter>Source Files\system</Filter>
     </ClInclude>
     <ClInclude Include="src\system\settings_store.h">
+      <Filter>Source Files\system</Filter>
+    </ClInclude>
+    <ClInclude Include="src\system\tray_promote.h">
       <Filter>Source Files\system</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\about_window.h">

@@ -45,6 +45,7 @@ bool SettingsWindow::Create(PageId initial) {
         draft_.follow = app.Modes().Current() == Mode::Scheduled;
     }
     keepDraft_ = false;
+    shown_ = false;
     const WindowPos saved = app.Config().settingsPos;
 
     const POINT pt = InitialPoint(&saved);
@@ -52,7 +53,9 @@ bool SettingsWindow::Create(PageId initial) {
     i18n::StripMnemonic(i18n::Tr(S::SetTitle), title, 128);
     if (!CreateTopLevel(kClass, title, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, WS_EX_CONTROLPARENT, pt)) return false;
     fonts_.Create(::GetDpiForWindow(hwnd_));
-    CreateControls();
+    // A page that could not be created would be shown empty: fail instead, so that App drops this window (the
+    // destructor destroys it) and the next attempt starts afresh.
+    if (!CreateControls()) return false;
     ComputeMinimumSize();
     if (saved.valid && saved.w > 0 && saved.h > 0) {
         ::SetWindowPos(hwnd_, nullptr, saved.x, saved.y, saved.w, saved.h, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -68,13 +71,14 @@ bool SettingsWindow::Create(PageId initial) {
     Layout();
     FitToWorkArea(!saved.valid, &saved);
     SelectPage(initial);
+    shown_ = true;
     ::ShowWindow(hwnd_, SW_SHOW);
     ::SetForegroundWindow(hwnd_);
     ::SetFocus(nav_[static_cast<int>(current_)]);
     return true;
 }
 
-void SettingsWindow::CreateControls() {
+bool SettingsWindow::CreateControls() {
     for (int i = 0; i < kPageCount; ++i) {
         nav_[i] = ui::Child(hwnd_, L"BUTTON", i18n::Tr(kNav[i].label),
                             BS_AUTORADIOBUTTON | (i == 0 ? WS_GROUP | WS_TABSTOP : 0), kIdNavFirst + i);
@@ -86,7 +90,7 @@ void SettingsWindow::CreateControls() {
     pages_[3] = std::make_unique<DurationsPage>(draft_, fonts_);
     pages_[4] = std::make_unique<SchedulePage>(draft_, fonts_);
     for (auto& p : pages_) {
-        p->Create(hwnd_);
+        if (!p->Create(hwnd_)) return false;
         p->Load();
     }
     status_ = ui::Child(hwnd_, L"STATIC", L"", SS_LEFT | SS_NOPREFIX, ui::kIdErrorFirst);
@@ -94,6 +98,7 @@ void SettingsWindow::CreateControls() {
     btnCancel_ = ui::Child(hwnd_, L"BUTTON", i18n::Tr(S::BtnCancel), BS_PUSHBUTTON | WS_TABSTOP, IDCANCEL);
     OnFontsChanged();
     ApplyTheme();
+    return true;
 }
 
 void SettingsWindow::OnFontsChanged() {
@@ -336,7 +341,9 @@ LRESULT SettingsWindow::OnMessage(UINT msg, WPARAM wp, LPARAM lp) {
         }
         break;
     case WM_CLOSE: ::DestroyWindow(hwnd_); return 0;
-    case WM_DESTROY: SavePosition(); return 0;
+    case WM_DESTROY:
+        if (shown_) SavePosition();  // not for a window that failed to open
+        return 0;
     default: break;
     }
     return hwnd_ ? ::DefWindowProcW(hwnd_, msg, wp, lp) : 0;

@@ -53,7 +53,8 @@ private:
     struct RawEntry {
         uint32_t section, sectionLen, key, keyLen, value, valueLen;
     };
-    uint32_t Store(std::wstring_view s);
+    // Appends 's' and a terminator to text_; 'off' receives where it starts. False when memory runs out.
+    bool Store(std::wstring_view s, uint32_t& off);
 
     DynArray<wchar_t> text_;  // all strings, each NUL-terminated
     DynArray<RawEntry> entries_;

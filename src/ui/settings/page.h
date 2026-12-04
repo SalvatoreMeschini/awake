@@ -51,7 +51,8 @@ public:
     virtual void OnFontsChanged();
 
 protected:
-    virtual void Build() = 0;
+    // Creates the page's controls. Returns false when the page cannot work (the planner could not be created).
+    virtual bool Build() = 0;
     // Lays out the content below the page title.
     virtual void DoLayout(ui::Stack& s, int height) = 0;
     // Extra height the page may need later (e.g. rows that can still be added), for the window's minimum size.

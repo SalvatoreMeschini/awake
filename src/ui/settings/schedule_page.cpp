@@ -9,13 +9,13 @@ namespace {
 enum : int { kIdFollow = 1001, kIdPlanner, kIdWork, kIdAll, kIdClear };
 }
 
-void SchedulePage::Build() {
+bool SchedulePage::Build() {
     descPage_ = Add(L"STATIC", i18n::Tr(S::SetScheduleDesc), SS_LEFT | SS_NOPREFIX, ui::kIdWindowDescFirst);
     lblFollow_ = AddTitle(S::SchFollow, 0xEC92);  // calendar with a clock
     descFollow_ = AddDesc(S::SchFollowDesc);
     chkFollow_ = AddToggle(S::SchFollow, kIdFollow);
     hint_ = AddDesc(S::SchHint);
-    planner_.Create(hwnd_, kIdPlanner, &draft_.settings.week);
+    if (!planner_.Create(hwnd_, kIdPlanner, &draft_.settings.week)) return false;
     const schedule::DayMask workDays = EffectiveWorkDays(draft_.settings);
     planner_.SetWorkDays(workDays);
     wchar_t work[256];
@@ -24,6 +24,7 @@ void SchedulePage::Build() {
     btnAll_ = Add(L"BUTTON", i18n::Tr(S::SchPresetAll), BS_PUSHBUTTON | WS_TABSTOP, kIdAll);
     btnClear_ = Add(L"BUTTON", i18n::Tr(S::SchPresetClear), BS_PUSHBUTTON | WS_TABSTOP, kIdClear);
     summary_ = Add(L"STATIC", L"", SS_RIGHT | SS_NOPREFIX, ui::kIdCardDescFirst + 900);
+    return true;
 }
 
 void SchedulePage::Load() {

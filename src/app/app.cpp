@@ -6,6 +6,7 @@
 #include "core/i18n.h"
 #include "core/schedule.h"
 #include "system/autostart.h"
+#include "system/tray_promote.h"
 #include "ui/about_window.h"
 #include "ui/led_icon.h"
 #include "ui/planner.h"
@@ -15,6 +16,7 @@
 
 #include <commctrl.h>
 #include <objbase.h>
+#include <sddl.h>
 #include <windowsx.h>
 
 namespace {
@@ -26,10 +28,14 @@ constexpr UINT_PTR kTimerModeEnd = 1;
 constexpr UINT_PTR kTimerSchedule = 2;
 constexpr UINT_PTR kTimerTrayRetry = 3;
 constexpr UINT_PTR kTimerSessionRetry = 4;
+constexpr UINT_PTR kTimerTrayPromote = 5;
 constexpr int kSessionRetryMs = 5000;
 constexpr int kSessionRetryMax = 60;  // about five minutes
 constexpr int kTrayRetryMs = 2000;
-constexpr int kTrayRetryMax = 60;  // about two minutes
+constexpr int kTrayRetryMax = 60;      // about two minutes
+constexpr int kPromoteFirstMs = 1000;  // Explorer registers a new icon shortly after it is added
+constexpr int kPromoteRetryMs = 2000;
+constexpr int kPromoteRetryMax = 15;  // about half a minute
 constexpr ULONG kTimerTolerance = 1000;
 
 void EnableEcoQoS() {
@@ -59,6 +65,20 @@ UINT ClampTimer(uint64_t ms) {
 }
 
 }  // namespace
+
+uintptr_t UserTag() {
+    UniqueKernelHandle token;
+    if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY, token.Put())) return 0;
+    alignas(TOKEN_USER) BYTE info[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    DWORD size = 0;
+    if (!::GetTokenInformation(token.Get(), TokenUser, info, sizeof(info), &size)) return 0;
+    PWSTR sid = nullptr;
+    if (!::ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(info)->User.Sid, &sid) || !sid) return 0;
+    uint64_t hash = 14695981039346656037ull;  // FNV-1a over the SID string ("S-1-5-21-...")
+    for (const wchar_t* p = sid; *p; ++p) hash = (hash ^ static_cast<uint64_t>(*p)) * 1099511628211ull;
+    ::LocalFree(sid);
+    return static_cast<uintptr_t>(hash) | 1;  // never 0, which means "no property"
+}
 
 // A class-static instance rather than a function-local static: GCC 16 LTO hits an internal compiler error on the
 // latter here, and the app has no static-initialisation-order dependencies.
@@ -116,6 +136,9 @@ int App::Run(HINSTANCE inst, const wchar_t* cmdLine) {
 
 #if defined(_DEBUG) || defined(AWAKE_SELFTEST)
     if (HasArg(cmdLine, L"--selftest")) {
+        // Test copies leave the user's notification area settings alone.
+        ::KillTimer(hwnd_, kTimerTrayPromote);
+        promoteDone_ = true;
         const int rc = RunSelfTest();
         Shutdown();
         return rc;
@@ -157,6 +180,7 @@ bool App::CreateHiddenWindow() {
     hwnd_ = ::CreateWindowExW(WS_EX_TOOLWINDOW, kHiddenClass, L"Awake", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, inst_,
                               nullptr);
     if (!hwnd_) return false;
+    if (const uintptr_t tag = UserTag()) ::SetPropW(hwnd_, kUserProp, reinterpret_cast<HANDLE>(tag));
     // Let the second instance's message, the Explorer broadcast and the tray callbacks through UIPI filtering
     // (they come from medium-integrity processes when Awake runs elevated).
     ::ChangeWindowMessageFilterEx(hwnd_, msgTaskbarCreated_, MSGFLT_ALLOW, nullptr);
@@ -178,12 +202,14 @@ void App::Shutdown() {
         ::KillTimer(hwnd_, kTimerSchedule);
         ::KillTimer(hwnd_, kTimerTrayRetry);
         ::KillTimer(hwnd_, kTimerSessionRetry);
+        ::KillTimer(hwnd_, kTimerTrayPromote);
     }
     settings_.mode = modes_.Persistent();
     Save();
     if (hwnd_) {
         HWND h = hwnd_;
         hwnd_ = nullptr;  // HiddenProc ignores messages from here on
+        ::RemovePropW(h, kUserProp);
         ::DestroyWindow(h);
     }
     for (auto& i : icons_) i.Reset();
@@ -248,6 +274,8 @@ LRESULT App::OnMessage(UINT msg, WPARAM wp, LPARAM lp) {
         } else if (wp == kTimerTrayRetry) {
             ::KillTimer(hwnd_, kTimerTrayRetry);
             AddTrayIcon();
+        } else if (wp == kTimerTrayPromote) {
+            PromoteTrayIcon();
         } else if (wp == kTimerSessionRetry) {
             if (cond_.RetrySessionRegistration() || ++sessionRetries_ >= kSessionRetryMax) {
                 ::KillTimer(hwnd_, kTimerSessionRetry);
@@ -288,6 +316,11 @@ LRESULT App::OnMessage(UINT msg, WPARAM wp, LPARAM lp) {
         CreateIcons();
         UpdateTray();
         return 0;
+    case WM_CLOSE:
+        // Another program asked Awake to close (taskkill without /f, for example): exit as the Exit menu item does.
+        // Left to DefWindowProc, the hidden window would be destroyed while the process kept running without it.
+        ::PostQuitMessage(0);
+        return 0;
     case WM_QUERYENDSESSION: return TRUE;
     case WM_ENDSESSION:
         if (wp) {
@@ -321,11 +354,32 @@ void App::AddTrayIcon() {
     status::Tooltip(CurrentStatus(), tip, std::size(tip));
     if (tray_.Add(icons_[static_cast<int>(eff_.led)].Get(), tip)) {
         trayRetries_ = 0;
+        if (!promoteDone_) ::SetTimer(hwnd_, kTimerTrayPromote, kPromoteFirstMs, nullptr);
         ShowWelcomeIfReady();
         return;
     }
     // Explorer is not ready yet (early at sign-in): retry for about two minutes.
     if (++trayRetries_ <= kTrayRetryMax) ::SetTimer(hwnd_, kTimerTrayRetry, kTrayRetryMs, nullptr);
+}
+
+void App::PromoteTrayIcon() {
+    ::KillTimer(hwnd_, kTimerTrayPromote);
+    if (promoteDone_ || !tray_.Added()) return;  // AddTrayIcon starts the timer again once the icon is back
+    // Windows 11 hides new icons behind the ^ arrow. Show Awake's next to the clock, unless the user already chose
+    // (then the IsPromoted value exists and is left alone).
+    const traypromote::Result r = traypromote::PromoteOwn();
+    if (r == traypromote::Result::NotFound && ++promoteTries_ < kPromoteRetryMax) {
+        ::SetTimer(hwnd_, kTimerTrayPromote, kPromoteRetryMs, nullptr);
+        return;
+    }
+    promoteDone_ = true;
+    if (r == traypromote::Result::Promoted) {
+        // Current builds of Explorer apply the change at once. Adding the icon again makes older ones read it too,
+        // without restarting Awake (which would lose a running timer).
+        tray_.Remove();
+        AddTrayIcon();
+    }
+    ShowWelcomeIfReady();
 }
 
 void App::Evaluate() {
@@ -403,7 +457,8 @@ void App::UpdateTray() {
 }
 
 void App::ShowWelcomeIfReady() {
-    if (!pendingWelcome_ || !tray_.Added()) return;
+    // Waits for PromoteTrayIcon: adding the icon again would take the notification away with it.
+    if (!pendingWelcome_ || !promoteDone_ || !tray_.Added()) return;
     pendingWelcome_ = false;
     tray_.ShowNotification(i18n::Tr(S::NotifyFirstRunTitle), i18n::Tr(S::NotifyFirstRunText));
 }

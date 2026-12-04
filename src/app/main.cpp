@@ -7,6 +7,25 @@
 #include <crtdbg.h>
 #endif
 
+namespace {
+
+// The hidden window of the copy that is already running for this user. Another user's copy in the same session (Run
+// as different user) is left alone; a copy of an older version, which does not tag its window, is still accepted.
+HWND FindRunningCopy() {
+    const uintptr_t mine = UserTag();
+    HWND untagged = nullptr, any = nullptr;
+    for (HWND h = ::FindWindowExW(nullptr, nullptr, kHiddenClass, nullptr); h;
+         h = ::FindWindowExW(nullptr, h, kHiddenClass, nullptr)) {
+        const auto tag = reinterpret_cast<uintptr_t>(::GetPropW(h, kUserProp));
+        if (mine != 0 && tag == mine) return h;
+        if (tag == 0 && !untagged) untagged = h;
+        if (!any) any = h;
+    }
+    return mine != 0 ? untagged : any;  // without our own tag, behave as before: the first copy found
+}
+
+}  // namespace
+
 int WINAPI wWinMain(_In_ HINSTANCE inst, _In_opt_ HINSTANCE, _In_ PWSTR cmdLine, _In_ int) {
 #if defined(_MSC_VER) && defined(_DEBUG) && !defined(AWAKE_ASAN)
     _CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF);
@@ -33,7 +52,7 @@ int WINAPI wWinMain(_In_ HINSTANCE inst, _In_opt_ HINSTANCE, _In_ PWSTR cmdLine,
     if (!selfTest && (!mutex || ::GetLastError() == ERROR_ALREADY_EXISTS)) {
         // A second copy started by the sign-in entry (while a copy started by hand is already running) just exits;
         // any other second launch asks the running copy to open Settings.
-        HWND other = ::FindWindowW(kHiddenClass, nullptr);
+        HWND other = FindRunningCopy();
         const bool autostartLaunch = cmdLine && ::wcsstr(cmdLine, L"--autostart") != nullptr;
         if (other && !autostartLaunch) {
             ::AllowSetForegroundWindow(ASFW_ANY);

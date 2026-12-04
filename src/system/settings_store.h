@@ -18,6 +18,8 @@ public:
     // user's file is never overwritten with defaults.
     LoadResult Load(Settings& s);
     // Writes atomically. In portable mode a failed write falls back to %APPDATA%.
+    // After a Missing load, a file that has appeared since (the profile folder was not reachable yet at sign-in) is
+    // never replaced: saving is disabled for the session instead, as for an Unreadable file.
     bool Save(const Settings& s);
     const wchar_t* Path() const { return path_.c_str(); }
     bool Portable() const { return portable_; }
@@ -28,4 +30,5 @@ private:
     WBuf<kMaxPath> readPath_;  // where they are read from (differs only for a read-only portable file)
     bool portable_ = false;
     bool readOnly_ = false;
+    bool missingAtLoad_ = false;  // Load found no file and nothing has been written since
 };

@@ -1,13 +1,14 @@
-// Settings > General: language, theme, start with Windows.
+// Settings > General: language, theme, start with Windows, show all notification area icons.
 // (C) 2026 Salvatore Meschini. MIT License.
 #include "app/app.h"
 #include "system/autostart.h"
+#include "system/tray_promote.h"
 #include "ui/controls.h"
 #include "ui/settings/pages.h"
 
 namespace {
 
-enum : int { kIdLang = 1001, kIdTheme, kIdAuto };
+enum : int { kIdLang = 1001, kIdTheme, kIdAuto, kIdIcons };
 
 int ComboWidth(HWND h, HFONT font, UINT dpi) {
     int w = 0;
@@ -27,7 +28,7 @@ int ComboWidth(HWND h, HFONT font, UINT dpi) {
 
 }  // namespace
 
-void GeneralPage::Build() {
+bool GeneralPage::Build() {
     const DWORD kCombo = CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL | WS_GROUP;
     lblLang_ = AddTitle(S::SetLanguage, 0xF2B7);  // globe with characters
     descLang_ = AddDesc(S::SetLanguageDesc);
@@ -39,12 +40,23 @@ void GeneralPage::Build() {
     descAuto_ = AddDesc(S::SetAutostartDesc);
     hintAuto_ = Add(L"STATIC", i18n::Tr(S::SetAutostartDisabled), SS_LEFT | SS_NOPREFIX, ui::kIdCardErrorFirst);
     chkAuto_ = AddToggle(S::SetAutostart, kIdAuto);
+    lblIcons_ = AddTitle(S::SetTrayIcons, 0xE890);  // eye: always visible
+    descIcons_ = AddDesc(S::SetTrayIconsDesc);
+    msgIcons_ = Add(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, ui::kIdCardDescFirst + 900);
+    ::ShowWindow(msgIcons_, SW_HIDE);  // until the button is used
+    btnIcons_ = Add(L"BUTTON", i18n::Tr(S::SetTrayIconsShow), BS_PUSHBUTTON | WS_TABSTOP | WS_GROUP, kIdIcons);
+    iconsSupported_ = traypromote::IsSupported();
+    if (!iconsSupported_) {
+        for (HWND h : {lblIcons_, IconFor(lblIcons_), descIcons_, btnIcons_})
+            if (h) ::ShowWindow(h, SW_HIDE);
+    }
 
     langCount_ = i18n::Discover(App::Get().LanguagesDir(), langs_, i18n::kMaxLanguages);
     for (int i = 0; i < langCount_; ++i)
         ::SendMessageW(cmbLang_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(langs_[i].name));
     for (S t : {S::ThemeSystem, S::ThemeLight, S::ThemeDark})
         ::SendMessageW(cmbTheme_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(i18n::Tr(t)));
+    return true;
 }
 
 void GeneralPage::Load() {
@@ -75,8 +87,29 @@ void GeneralPage::UpdateAutostartHint() {
     if (show != shown) Relayout();
 }
 
+// Acts at once rather than on Save: it changes Explorer's settings, not Awake's, and cannot be undone.
+void GeneralPage::ShowAllTrayIcons() {
+    unsigned promoted = 0;
+    const traypromote::Result r = traypromote::PromoteAll(promoted);
+    const bool nothingToDo = r == traypromote::Result::Unchanged || r == traypromote::Result::NotFound;
+    WBuf<256> text;
+    if (promoted > 0) {  // also after a partial failure: those icons did change
+        WBuf<16> count;
+        count.AppendUInt(promoted);
+        i18n::FmtId(text, S::SetTrayIconsDone, count.view());
+    } else {
+        text.Assign(i18n::Tr(nothingToDo ? S::SetTrayIconsNone : S::SetTrayIconsFailed));
+    }
+    ui::SetError(msgIcons_, promoted == 0 && !nothingToDo);
+    ::SetWindowTextW(msgIcons_, text.c_str());
+    ::ShowWindow(msgIcons_, SW_SHOWNA);
+    ::NotifyWinEvent(EVENT_OBJECT_NAMECHANGE, msgIcons_, OBJID_CLIENT, CHILDID_SELF);  // screen readers
+    Relayout();  // the message may take more or fewer lines than before
+}
+
 void GeneralPage::OnCommand(int id, int code, HWND) {
     if (id == kIdAuto && code == BN_CLICKED) UpdateAutostartHint();
+    else if (id == kIdIcons && code == BN_CLICKED) ShowAllTrayIcons();
 }
 
 void GeneralPage::DoLayout(ui::Stack& s, int) {
@@ -90,5 +123,10 @@ void GeneralPage::DoLayout(ui::Stack& s, int) {
     s.Row(lblLang_, descLang_, nullptr, cmbLang_, comboW, FieldHeight(), nullptr, IconFor(lblLang_));
     s.Row(lblTheme_, descTheme_, nullptr, cmbTheme_, comboW, FieldHeight(), nullptr, IconFor(lblTheme_));
     s.Row(lblAuto_, descAuto_, hintAuto_, chkAuto_, toggle.cx, toggle.cy, nullptr, IconFor(lblAuto_));
+    if (iconsSupported_) {
+        const SIZE t = ui::MeasureWindowText(font, btnIcons_, 0);
+        const int bh = t.cy + S_(14) > S_(32) ? t.cy + S_(14) : S_(32);
+        s.Row(lblIcons_, descIcons_, msgIcons_, btnIcons_, t.cx + S_(28), bh, nullptr, IconFor(lblIcons_));
+    }
     s.EndCard();
 }

@@ -23,7 +23,7 @@ void SetChecked(HWND h, bool on) { ::SendMessageW(h, BM_SETCHECK, on ? BST_CHECK
 
 }  // namespace
 
-void KeepAwakePage::Build() {
+bool KeepAwakePage::Build() {
     rdoInput_ = Add(L"BUTTON", i18n::Tr(S::MethodInput), BS_AUTORADIOBUTTON | WS_TABSTOP | WS_GROUP, kIdInput);
     rdoPower_ = Add(L"BUTTON", i18n::Tr(S::MethodPower), BS_AUTORADIOBUTTON, kIdPower);
     rdoBoth_ = Add(L"BUTTON", i18n::Tr(S::MethodBoth), BS_AUTORADIOBUTTON, kIdBoth);
@@ -65,6 +65,7 @@ void KeepAwakePage::Build() {
     ui::AddTooltip(tip_, hwnd_, rdoPower_, i18n::Tr(S::MethodPowerTip), dpi);
     ui::AddTooltip(tip_, hwnd_, rdoBoth_, i18n::Tr(S::MethodBothTip), dpi);
     ui::AddTooltip(tip_, hwnd_, chkFull_, i18n::Tr(S::SetFullPressTip), dpi);
+    return true;
 }
 
 void KeepAwakePage::Load() {
@@ -174,8 +175,10 @@ void KeepAwakePage::DoLayout(ui::Stack& s, int) {
     const SIZE toggle = ui::CustomSize(chkFull_, ui::CustomKind::Toggle, font, dpi, 0);
     int comboW = 0;
     for (int i = 0; i < 14; ++i) {
-        wchar_t buf[128];
-        if (::SendMessageW(cmbKey_, CB_GETLBTEXTLEN, static_cast<WPARAM>(i), 0) >= 127) continue;
+        wchar_t buf[128] = L"";
+        // CB_ERR (-1): the item is missing (adding it failed); measure nothing rather than an unset buffer.
+        const LRESULT len = ::SendMessageW(cmbKey_, CB_GETLBTEXTLEN, static_cast<WPARAM>(i), 0);
+        if (len < 0 || len >= 127) continue;
         ::SendMessageW(cmbKey_, CB_GETLBTEXT, static_cast<WPARAM>(i), reinterpret_cast<LPARAM>(buf));
         const int w = ui::MeasureText(font, buf, 0).cx;
         if (w > comboW) comboW = w;

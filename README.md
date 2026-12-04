@@ -59,8 +59,10 @@ four zips that all work the same way:
 | [`Awake-intel-x64.zip`](https://github.com/salvatoremeschini/awake/releases/latest/download/Awake-intel-x64.zip) | Intel or AMD, 64-bit, built with Intel oneAPI |
 
 Unzip it anywhere: there's nothing to install. Then run `Awake.exe`. No window opens; look for the LED in the notification area instead. Windows 11 puts new icons
-in the overflow area (behind the `^` arrow), so the first time you run it Awake shows a short notification to
-help you find it. You can drag the LED next to the clock so it's always visible.
+in the overflow area (behind the `^` arrow), so on Windows 11 22H2 or later Awake moves its LED next to the clock
+the first time it runs from a folder. It does this only once: if you hide the LED again, for example in Windows
+Settings > Personalization > Taskbar > Other system tray icons, Awake leaves it hidden. The first time you run it,
+Awake also shows a short notification to help you find it.
 
 Click the LED with either mouse button (or select it with the keyboard and press Enter) to open the menu:
 
@@ -103,6 +105,11 @@ Esc or closing the window throws your changes away.
 - *Theme*: System default, Light or Dark.
 - *Start Awake when I sign in to Windows*: adds Awake to (or removes it from) your startup apps. If you've turned
   it off in Task Manager, Settings tells you so rather than quietly overriding your choice.
+- *Notification area icons*: **Show all icons** makes every icon in the notification area visible next to the
+  clock, not just Awake's, including the ones you hid on purpose. It works straight away (Save and Cancel don't
+  affect it), and the line under the button says how many icons it changed. There's no undo: hide an icon again in
+  Windows Settings > Personalization > Taskbar > Other system tray icons. Apps you install or update later can
+  still start hidden. The row is shown on Windows 11 22H2 and later only.
 
 **Keep awake**
 

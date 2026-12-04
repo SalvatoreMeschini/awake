@@ -6,7 +6,7 @@
 #include "ui/planner.h"
 #include "ui/settings/page.h"
 
-// General: language, theme, start with Windows.
+// General: language, theme, start with Windows, show all notification area icons.
 class GeneralPage : public Page {
 public:
     GeneralPage(SettingsDraft& d, const ui::Fonts& f) : Page(d, f, S::SetGeneral) {}
@@ -14,16 +14,20 @@ public:
     bool Store(HWND& invalid) override;
 
 private:
-    void Build() override;
+    bool Build() override;
     void DoLayout(ui::Stack& s, int height) override;
     void OnCommand(int id, int code, HWND ctl) override;
     void UpdateAutostartHint();
+    void ShowAllTrayIcons();
 
     i18n::LangInfo langs_[i18n::kMaxLanguages];
     int langCount_ = 0;
     HWND lblLang_ = nullptr, descLang_ = nullptr, cmbLang_ = nullptr;
     HWND lblTheme_ = nullptr, descTheme_ = nullptr, cmbTheme_ = nullptr;
     HWND lblAuto_ = nullptr, descAuto_ = nullptr, hintAuto_ = nullptr, chkAuto_ = nullptr;
+    // Windows 11 22H2 and later only: the row is hidden elsewhere.
+    bool iconsSupported_ = false;
+    HWND lblIcons_ = nullptr, descIcons_ = nullptr, msgIcons_ = nullptr, btnIcons_ = nullptr;
 };
 
 // How to keep the PC awake: method, key, full key press, idle time.
@@ -34,7 +38,7 @@ public:
     bool Store(HWND& invalid) override;
 
 private:
-    void Build() override;
+    bool Build() override;
     void DoLayout(ui::Stack& s, int height) override;
     void OnCommand(int id, int code, HWND ctl) override;
     void UpdateEnabling();
@@ -55,7 +59,7 @@ public:
     bool Store(HWND& invalid) override;
 
 private:
-    void Build() override;
+    bool Build() override;
     void DoLayout(ui::Stack& s, int height) override;
 
     HWND lblLocked_ = nullptr, descLocked_ = nullptr, chkLocked_ = nullptr;
@@ -78,7 +82,7 @@ private:
         HWND hours, hoursSpin, hoursUnit, minutes, minutesSpin, minutesUnit, remove;
     };
 
-    void Build() override;
+    bool Build() override;
     void DoLayout(ui::Stack& s, int height) override;
     int ReserveHeight() const override;
     void OnCommand(int id, int code, HWND ctl) override;
@@ -114,7 +118,7 @@ public:
     Planner& GetPlanner() { return planner_; }
 
 private:
-    void Build() override;
+    bool Build() override;
     void DoLayout(ui::Stack& s, int height) override;
     int ReserveHeight() const override;
     void OnCommand(int id, int code, HWND ctl) override;

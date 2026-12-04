@@ -25,6 +25,12 @@ class AboutWindow;
 constexpr const wchar_t* kMutexName = L"Local\\Awake-" AWAKE_GUID;
 constexpr const wchar_t* kHiddenClass = L"Awake.Hidden." AWAKE_GUID;
 constexpr const wchar_t* kShowSettingsMessage = L"Awake.ShowSettings";
+// Window property on the hidden window: a non-zero value derived from the user's SID, so a second launch can tell its
+// own user's copy from another user's copy in the same session (Run as different user).
+constexpr const wchar_t* kUserProp = L"Awake.User";
+
+// The value stored in kUserProp for the current user, or 0 if the user's SID cannot be read.
+uintptr_t UserTag();
 
 class App {
 public:
@@ -62,6 +68,8 @@ private:
     void ShowWelcomeIfReady();
     void CreateIcons();
     void AddTrayIcon();
+    // Makes Awake's icon visible on Windows 11 the first time Explorer registers it (see system/tray_promote.h).
+    void PromoteTrayIcon();
     void ShowMenu(POINT pt);
     void OnModeChanged();
     void PersistMode();
@@ -93,6 +101,8 @@ private:
     UINT msgShowSettings_ = 0;
     int trayRetries_ = 0;
     int sessionRetries_ = 0;
+    int promoteTries_ = 0;
+    bool promoteDone_ = false;
     bool pendingWelcome_ = false;
     bool menuOpen_ = false;
     bool shutDown_ = false;

@@ -38,7 +38,7 @@ void SetNumber(HWND edit, uint32_t v, int minDigits) {
 
 }  // namespace
 
-void DurationsPage::Build() {
+bool DurationsPage::Build() {
     desc_ = Add(L"STATIC", i18n::Tr(S::DurDesc), SS_LEFT | SS_NOPREFIX, ui::kIdWindowDescFirst);
     const DWORD spinStyle = UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS | UDS_NOTHOUSANDS | UDS_HOTTRACK;
     for (size_t i = 0; i < durations::kMaxCount; ++i) {
@@ -63,6 +63,7 @@ void DurationsPage::Build() {
     btnReset_ = Add(L"BUTTON", i18n::Tr(S::DurReset), BS_PUSHBUTTON | WS_TABSTOP, kIdReset);
     message_ = Add(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, ui::kIdCardDescFirst + 900);
     note_ = Add(L"STATIC", i18n::Tr(S::DurSorted), SS_LEFT | SS_NOPREFIX, ui::kIdWindowDescFirst + 1);
+    return true;
 }
 
 void DurationsPage::OnFontsChanged() {

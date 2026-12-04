@@ -145,11 +145,9 @@ bool ReadFileBytes(const wchar_t* path, size_t maxBytes, DynArray<uint8_t>& out,
     return true;
 }
 
-uint32_t Document::Store(std::wstring_view s) {
-    const auto off = static_cast<uint32_t>(text_.size());
-    text_.append(s.data(), s.size());
-    text_.push_back(L'\0');
-    return off;
+bool Document::Store(std::wstring_view s, uint32_t& off) {
+    off = static_cast<uint32_t>(text_.size());
+    return text_.append(s.data(), s.size()) && text_.push_back(L'\0');
 }
 
 Entry Document::At(size_t i) const noexcept {
@@ -171,7 +169,8 @@ bool Document::Parse(std::span<const uint8_t> utf8, const ParseOptions& opt) {
     if (!all.empty() && all.front() == 0xFEFF) all.remove_prefix(1);
 
     DynArray<wchar_t> value;
-    uint32_t secOff = Store(L"");
+    uint32_t secOff = 0;
+    if (!Store(L"", secOff)) return false;
     uint32_t secLen = 0;
     bool literal = false;
     bool ignoreSection = false;
@@ -197,7 +196,7 @@ bool Document::Parse(std::span<const uint8_t> utf8, const ParseOptions& opt) {
                 continue;
             }
             std::wstring_view name = Trim(line.substr(1, close - 1));
-            secOff = Store(name);
+            if (!Store(name, secOff)) return false;
             secLen = static_cast<uint32_t>(name.size());
             sections_.push_back(secOff);
             sections_.push_back(secLen);
@@ -243,11 +242,12 @@ bool Document::Parse(std::span<const uint8_t> utf8, const ParseOptions& opt) {
         RawEntry e{};
         e.section = secOff;
         e.sectionLen = secLen;
-        e.key = Store(key);
         e.keyLen = static_cast<uint32_t>(key.size());
-        e.value = Store({value.data() ? value.data() : L"", value.size()});
         e.valueLen = static_cast<uint32_t>(value.size());
-        if (!entries_.push_back(e)) return false;
+        // Out of memory: stop with the entries stored so far, which are all complete.
+        if (!Store(key, e.key) || !Store({value.data() ? value.data() : L"", value.size()}, e.value) ||
+            !entries_.push_back(e))
+            return false;
     }
     return text_.size() > 0;
 }
