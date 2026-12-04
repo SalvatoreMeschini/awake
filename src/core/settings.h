@@ -18,7 +18,11 @@ class Writer;
 }  // namespace ini
 
 enum class Theme : uint8_t { System, Light, Dark };
-enum class Method : uint8_t { Input, PowerRequest, Both };
+// SystemOnly: a power request for the PC only, so the screen turns off as usual.
+enum class Method : uint8_t { Input, PowerRequest, Both, SystemOnly };
+
+// True for the methods that press a key (or nudge the mouse) while the user is idle.
+constexpr bool UsesInput(Method m) { return m == Method::Input || m == Method::Both; }
 
 struct KeySpec {
     uint8_t vk = VK_F15;

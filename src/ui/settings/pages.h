@@ -44,7 +44,7 @@ private:
     void UpdateEnabling();
 
     bool customInvalid_ = false, idleInvalid_ = false;
-    HWND rdoInput_ = nullptr, rdoPower_ = nullptr, rdoBoth_ = nullptr;
+    HWND rdoInput_ = nullptr, rdoPower_ = nullptr, rdoSystem_ = nullptr, rdoBoth_ = nullptr;
     HWND lblKey_ = nullptr, descKey_ = nullptr, cmbKey_ = nullptr;
     HWND lblCustom_ = nullptr, descCustom_ = nullptr, edtCustom_ = nullptr;
     HWND lblFull_ = nullptr, descFull_ = nullptr, chkFull_ = nullptr;

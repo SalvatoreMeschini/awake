@@ -109,6 +109,15 @@ Both methods live in `src/system/keep_awake.cpp`. Awake doesn't use `SetThreadEx
   `PowerClearRequest`. This is what `powercfg /requests` lists. With the Input method, Awake also holds a power
   request while the session is locked (unless *Pause while the PC is locked* is on), because injected input
   can't reach a locked desktop.
+- **System only** (*Keep the PC on, but let the screen turn off*): the same power request with
+  `PowerRequestSystemRequired` alone, so the display timeout still applies. Requests are counted, so each type is
+  set at most once and cleared only if it was set; switching methods while active sets or clears just the display
+  part. Input can't be combined with this: Windows has a single idle timer for sleep and the display, and any
+  injected input resets both.
+
+*Turn off the screen now* in the tray menu waits one second (so the click or key that chose it doesn't turn the
+screen straight back on), then calls `DefWindowProc` with `WM_SYSCOMMAND` / `SC_MONITORPOWER` (2 = off) on the
+hidden window. It's offered only with the methods that don't inject input.
 
 The conditions come from `WTSRegisterSessionNotification` (lock and unlock), and from
 `RegisterPowerSettingNotification` with `GUID_ACDC_POWER_SOURCE` plus `GetSystemPowerStatus` (battery or mains).

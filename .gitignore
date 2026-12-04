@@ -158,6 +158,7 @@ $RECYCLE.BIN/
 /todo.md     
 /readme-v2.md
 /github.md
+/improvements.md
 
 # Files that belong in the repository even if a pattern above matches them
 !/res/awake.ico

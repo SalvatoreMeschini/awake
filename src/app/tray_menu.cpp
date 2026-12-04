@@ -19,6 +19,7 @@ enum : UINT {
     kCmdSettings,
     kCmdAbout,
     kCmdExit,
+    kCmdScreenOff,
     kCmdActiveForFirst = 200,
     kCmdInactiveForFirst = 300,
 };
@@ -31,6 +32,7 @@ constexpr wchar_t kIconFollow = 0xEC92;       // calendar with a clock
 constexpr wchar_t kIconEdit = 0xE70F;         // pencil
 constexpr wchar_t kIconActiveFor = 0xE916;    // stopwatch
 constexpr wchar_t kIconInactiveFor = 0xE708;  // moon: let it sleep
+constexpr wchar_t kIconScreenOff = 0xE7F4;    // monitor
 constexpr wchar_t kIconSettings = 0xE713;     // gear
 constexpr wchar_t kIconAbout = 0xE946;        // info
 constexpr wchar_t kIconExit = 0xE711;         // cross
@@ -80,7 +82,7 @@ void AppendSeparator(HMENU menu) {
 
 }  // namespace
 
-Choice Show(HWND owner, POINT pt, const Status& st, const durations::List& list) {
+Choice Show(HWND owner, POINT pt, const Status& st, const durations::List& list, bool screenOff) {
     Choice choice;
     UniqueMenu menu(::CreatePopupMenu());
     if (!menu) return choice;
@@ -137,6 +139,8 @@ Choice Show(HWND owner, POINT pt, const Status& st, const durations::List& list)
     }
 
     AppendSeparator(menu.Get());
+    if (screenOff)
+        AppendItem(menu.Get(), kCmdScreenOff, i18n::Tr(S::MenuScreenOff), false, false, icons.Get(kIconScreenOff));
     AppendItem(menu.Get(), kCmdSettings, i18n::Tr(S::MenuSettings), false, false, icons.Get(kIconSettings));
     AppendItem(menu.Get(), kCmdAbout, i18n::Tr(S::MenuAbout), false, false, icons.Get(kIconAbout));
     AppendItem(menu.Get(), kCmdExit, i18n::Tr(S::MenuExit), false, false, icons.Get(kIconExit));
@@ -154,6 +158,7 @@ Choice Show(HWND owner, POINT pt, const Status& st, const durations::List& list)
     if (cmd == kCmdActive) choice.kind = K::Active;
     else if (cmd == kCmdFollowSchedule) choice.kind = K::FollowSchedule;
     else if (cmd == kCmdEditSchedule) choice.kind = K::EditSchedule;
+    else if (cmd == kCmdScreenOff) choice.kind = K::ScreenOff;
     else if (cmd == kCmdSettings) choice.kind = K::Settings;
     else if (cmd == kCmdAbout) choice.kind = K::About;
     else if (cmd == kCmdExit) choice.kind = K::Exit;

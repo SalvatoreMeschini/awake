@@ -35,7 +35,8 @@ no CPU and very little memory, and it speaks 35 languages.
   also let it sleep normally for a while (**Inactive for**). When a timer runs out, Awake goes back to whatever
   it was doing before.
 - You choose the times offered by **Active for** and **Inactive for**.
-- Two ways to keep the PC awake, or both together (see [Settings](#settings)).
+- Several ways to keep the PC awake, including one that lets the screen turn off while downloads and backups keep
+  running (see [Settings](#settings)).
 - Optionally pauses while the PC is locked or running on battery.
 - Light and dark mode that follow Windows, high contrast support, and sharp text at any display scaling.
 - 35 languages: English, Arabic, Bengali, Chinese (Simplified and Traditional), Czech, Danish, Dutch, Finnish,
@@ -73,6 +74,7 @@ Click the LED with either mouse button (or select it with the keyboard and press
 | Scheduled > Edit schedule... | Opens Settings on the Schedule tab. |
 | Active for | Keeps the PC awake for the time you pick, then goes back to the previous mode. |
 | Inactive for | Lets the PC sleep normally for the time you pick, then goes back to the previous mode. |
+| Turn off the screen now | Turns the screen off a second later; any key or mouse movement turns it back on. Shown only when the method doesn't press keys (see *Keep awake* below), because a key press would turn the screen straight back on. |
 | Settings... | Opens the Settings window. |
 | About Awake | Shows the version and build details. |
 | Exit | Closes Awake. Windows goes back to its normal power settings. |
@@ -119,7 +121,11 @@ Esc or closing the window throws your changes away.
 - *Just keep the PC and screen on*: Awake asks Windows not to sleep or turn the screen off, without pressing any
   keys. The screen saver, the automatic lock and the "Away" status in chat apps can still kick in. You can see
   the request by running `powercfg /requests` in an administrator command prompt.
-- *Both (strongest)*: uses both methods at once.
+- *Keep the PC on, but let the screen turn off*: like the previous one, but Awake only asks Windows not to sleep,
+  so the screen turns off after the usual timeout while downloads, backups and other programs keep running. Chat
+  apps will show you as "Away". If *Pause while the PC is locked* is also on and Windows locks when the screen
+  turns off, the PC can sleep once it locks.
+- *Both (strongest)*: uses *Pretend I'm still using the PC* and *Just keep the PC and screen on* at once.
 - *Key to use*: F13 to F24 (F15 is the default), an invisible mouse nudge that doesn't move the pointer, or a
   custom virtual-key code in hexadecimal. Keys that could cause trouble (mouse buttons, Windows, Alt, Shift, Ctrl,
   the Menu key, the lock keys, Print Screen, Pause, Sleep, the IME keys, and the media, volume, browser and app
@@ -214,7 +220,7 @@ Sun=09:00-17:00
 | `[General]` | `Language` | The name of a file in the `languages` folder without `.ini` (`it`, `pt-BR`); `en` is built in. | Picked from your Windows display languages |
 | | `Theme` | `System`, `Light` or `Dark`. | `System` |
 | `[KeepAwake]` | `Mode` | `Off`, `Active` or `Scheduled`. The *Active for* and *Inactive for* timers are never saved. | `Active` |
-| | `Method` | `Input` (*Pretend I'm still using the PC*), `PowerRequest` (*Just keep the PC and screen on*) or `Both`. | `Input` |
+| | `Method` | `Input` (*Pretend I'm still using the PC*), `PowerRequest` (*Just keep the PC and screen on*), `SystemOnly` (*Keep the PC on, but let the screen turn off*) or `Both`. | `Input` |
 | | `Key` | `F13` to `F24`, `MouseNudge`, or a virtual-key code in hexadecimal such as `0x7E`. Keys that could cause trouble are refused. | `F15` |
 | | `FullKeyPress` | `1` sends a full key press instead of only the key release. | `0` |
 | | `IdleSeconds` | Seconds of inactivity before Awake steps in, `10` to `590`. | `50` |

@@ -137,6 +137,7 @@ void ReadSettings(const ini::Document& doc, Settings& s) {
         if (EqualsI(t, L"Input")) s.method = Method::Input;
         else if (EqualsI(t, L"PowerRequest")) s.method = Method::PowerRequest;
         else if (EqualsI(t, L"Both")) s.method = Method::Both;
+        else if (EqualsI(t, L"SystemOnly")) s.method = Method::SystemOnly;
     }
     if (const wchar_t* v = doc.Get(L"KeepAwake", L"Key")) {
         KeySpec k;
@@ -200,6 +201,7 @@ void WriteSettings(const Settings& s, ini::Writer& w) {
     w.Value(L"Mode", s.mode == Mode::Off ? L"Off" : s.mode == Mode::Scheduled ? L"Scheduled" : L"Active");
     w.Value(L"Method", s.method == Method::PowerRequest ? L"PowerRequest"
                        : s.method == Method::Both       ? L"Both"
+                       : s.method == Method::SystemOnly ? L"SystemOnly"
                                                         : L"Input");
     wchar_t key[16];
     FormatKey(s.key, key, std::size(key));

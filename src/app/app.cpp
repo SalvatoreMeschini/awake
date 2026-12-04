@@ -29,6 +29,7 @@ constexpr UINT_PTR kTimerSchedule = 2;
 constexpr UINT_PTR kTimerTrayRetry = 3;
 constexpr UINT_PTR kTimerSessionRetry = 4;
 constexpr UINT_PTR kTimerTrayPromote = 5;
+constexpr UINT_PTR kTimerScreenOff = 6;
 constexpr int kSessionRetryMs = 5000;
 constexpr int kSessionRetryMax = 60;  // about five minutes
 constexpr int kTrayRetryMs = 2000;
@@ -37,6 +38,8 @@ constexpr int kPromoteFirstMs = 1000;  // Explorer registers a new icon shortly 
 constexpr int kPromoteRetryMs = 2000;
 constexpr int kPromoteRetryMax = 15;  // about half a minute
 constexpr ULONG kTimerTolerance = 1000;
+// "Turn off the screen now" waits a moment: the mouse or key that picked the item would turn the screen back on.
+constexpr UINT kScreenOffDelayMs = 1000;
 
 void EnableEcoQoS() {
     PROCESS_POWER_THROTTLING_STATE state{};
@@ -203,6 +206,7 @@ void App::Shutdown() {
         ::KillTimer(hwnd_, kTimerTrayRetry);
         ::KillTimer(hwnd_, kTimerSessionRetry);
         ::KillTimer(hwnd_, kTimerTrayPromote);
+        ::KillTimer(hwnd_, kTimerScreenOff);
     }
     settings_.mode = modes_.Persistent();
     Save();
@@ -276,6 +280,10 @@ LRESULT App::OnMessage(UINT msg, WPARAM wp, LPARAM lp) {
             AddTrayIcon();
         } else if (wp == kTimerTrayPromote) {
             PromoteTrayIcon();
+        } else if (wp == kTimerScreenOff) {
+            ::KillTimer(hwnd_, kTimerScreenOff);
+            // 2 = off. Any input turns the screen back on, as after the Windows timeout.
+            ::DefWindowProcW(hwnd_, WM_SYSCOMMAND, SC_MONITORPOWER, 2);
         } else if (wp == kTimerSessionRetry) {
             if (cond_.RetrySessionRegistration() || ++sessionRetries_ >= kSessionRetryMax) {
                 ::KillTimer(hwnd_, kTimerSessionRetry);
@@ -468,7 +476,7 @@ void App::ShowMenu(POINT pt) {
     Evaluate();             // the menu shows fresh state
     menuOpen_ = true;
     const Status shown = CurrentStatus();
-    const traymenu::Choice c = traymenu::Show(hwnd_, pt, shown, settings_.durations);
+    const traymenu::Choice c = traymenu::Show(hwnd_, pt, shown, settings_.durations, !UsesInput(settings_.method));
     menuOpen_ = false;
     if (!hwnd_) return;  // the session ended while the menu was open
 
@@ -485,6 +493,7 @@ void App::ShowMenu(POINT pt) {
     case K::FollowSchedule: changed = modes_.ClickFollowSchedule(); break;
     case K::ActiveFor: changed = modes_.ClickTimed(Mode::ActiveFor, c.minutes, ::GetTickCount64()); break;
     case K::InactiveFor: changed = modes_.ClickTimed(Mode::InactiveFor, c.minutes, ::GetTickCount64()); break;
+    case K::ScreenOff: ::SetTimer(hwnd_, kTimerScreenOff, kScreenOffDelayMs, nullptr); break;
     case K::EditSchedule: ShowSettings(PageId::Schedule); break;
     case K::Settings: ShowSettings(); break;
     case K::About: ShowAbout(); break;

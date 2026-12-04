@@ -35,6 +35,8 @@ private:
     void Verify();
     bool Inject();
     void SetPowerRequest(bool on);
+    // Sets or clears one request type; returns whether it is now set.
+    bool SwitchRequest(POWER_REQUEST_TYPE type, bool isOn, bool on);
     void ArmCheck(DWORD delayMs);
 
     HWND hwnd_ = nullptr;
@@ -52,7 +54,9 @@ private:
     bool loggedBlocked_ = false;
 
     UniqueKernelHandle request_;
-    bool requestOn_ = false;
+    bool requestOn_ = false;  // either type is set
+    bool systemOn_ = false;
+    bool displayOn_ = false;
     wchar_t reason_[128] = L"Awake";
     DWORD injectTick_ = 0;
 };

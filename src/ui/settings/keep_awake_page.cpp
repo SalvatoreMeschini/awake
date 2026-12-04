@@ -7,7 +7,7 @@
 
 namespace {
 
-enum : int { kIdInput = 1001, kIdPower, kIdBoth, kIdKey, kIdCustom, kIdFull, kIdIdle, kIdSpin };
+enum : int { kIdInput = 1001, kIdPower, kIdBoth, kIdKey, kIdCustom, kIdFull, kIdIdle, kIdSpin, kIdSystem };
 
 constexpr int kKeyMouseIndex = 12;  // after F13..F24
 constexpr int kKeyCustomIndex = 13;
@@ -26,8 +26,9 @@ void SetChecked(HWND h, bool on) { ::SendMessageW(h, BM_SETCHECK, on ? BST_CHECK
 bool KeepAwakePage::Build() {
     rdoInput_ = Add(L"BUTTON", i18n::Tr(S::MethodInput), BS_AUTORADIOBUTTON | WS_TABSTOP | WS_GROUP, kIdInput);
     rdoPower_ = Add(L"BUTTON", i18n::Tr(S::MethodPower), BS_AUTORADIOBUTTON, kIdPower);
+    rdoSystem_ = Add(L"BUTTON", i18n::Tr(S::MethodSystem), BS_AUTORADIOBUTTON, kIdSystem);
     rdoBoth_ = Add(L"BUTTON", i18n::Tr(S::MethodBoth), BS_AUTORADIOBUTTON, kIdBoth);
-    for (HWND r : {rdoInput_, rdoPower_, rdoBoth_}) ui::MakeCustom(r, ui::CustomKind::Radio);
+    for (HWND r : {rdoInput_, rdoPower_, rdoSystem_, rdoBoth_}) ui::MakeCustom(r, ui::CustomKind::Radio);
 
     lblKey_ = AddTitle(S::SetKey, 0xE765);  // keyboard
     descKey_ = AddDesc(S::SetKeyDesc);
@@ -63,6 +64,7 @@ bool KeepAwakePage::Build() {
     const UINT dpi = Dpi();
     ui::AddTooltip(tip_, hwnd_, rdoInput_, i18n::Tr(S::MethodInputTip), dpi);
     ui::AddTooltip(tip_, hwnd_, rdoPower_, i18n::Tr(S::MethodPowerTip), dpi);
+    ui::AddTooltip(tip_, hwnd_, rdoSystem_, i18n::Tr(S::MethodSystemTip), dpi);
     ui::AddTooltip(tip_, hwnd_, rdoBoth_, i18n::Tr(S::MethodBothTip), dpi);
     ui::AddTooltip(tip_, hwnd_, chkFull_, i18n::Tr(S::SetFullPressTip), dpi);
     return true;
@@ -72,6 +74,7 @@ void KeepAwakePage::Load() {
     const Settings& s = draft_.settings;
     SetChecked(rdoInput_, s.method == Method::Input);
     SetChecked(rdoPower_, s.method == Method::PowerRequest);
+    SetChecked(rdoSystem_, s.method == Method::SystemOnly);
     SetChecked(rdoBoth_, s.method == Method::Both);
     ::SendMessageW(cmbKey_, CB_SETCURSEL, static_cast<WPARAM>(KeyIndexFor(s.key)), 0);
     if (!s.key.mouse && !IsPresetKey(s.key.vk)) {
@@ -88,9 +91,12 @@ void KeepAwakePage::Load() {
 
 bool KeepAwakePage::Store(HWND& invalid) {
     Settings& s = draft_.settings;
-    s.method = Checked(rdoPower_) ? Method::PowerRequest : Checked(rdoBoth_) ? Method::Both : Method::Input;
+    s.method = Checked(rdoPower_)    ? Method::PowerRequest
+               : Checked(rdoSystem_) ? Method::SystemOnly
+               : Checked(rdoBoth_)   ? Method::Both
+                                     : Method::Input;
     s.fullKeyPress = Checked(chkFull_);
-    const bool keys = s.method != Method::PowerRequest;
+    const bool keys = UsesInput(s.method);
     bool ok = true;
 
     // Idle seconds (ignored, and not validated, while the key options are off).
@@ -132,7 +138,7 @@ bool KeepAwakePage::Store(HWND& invalid) {
 }
 
 void KeepAwakePage::UpdateEnabling() {
-    const bool keys = !Checked(rdoPower_);
+    const bool keys = !Checked(rdoPower_) && !Checked(rdoSystem_);
     const int key = static_cast<int>(::SendMessageW(cmbKey_, CB_GETCURSEL, 0, 0));
     for (HWND h : {cmbKey_, edtIdle_, spnIdle_}) ::EnableWindow(h, keys);
     ui::SetDimmed(descKey_, !keys);
@@ -152,7 +158,7 @@ void KeepAwakePage::UpdateEnabling() {
 }
 
 void KeepAwakePage::OnCommand(int id, int code, HWND) {
-    if ((id == kIdInput || id == kIdPower || id == kIdBoth) && code == BN_CLICKED) {
+    if ((id == kIdInput || id == kIdPower || id == kIdSystem || id == kIdBoth) && code == BN_CLICKED) {
         UpdateEnabling();
     } else if (id == kIdKey && code == CBN_SELCHANGE) {
         UpdateEnabling();
@@ -188,7 +194,7 @@ void KeepAwakePage::DoLayout(ui::Stack& s, int) {
     if (comboW > S_(320)) comboW = S_(320);
 
     s.BeginCard();
-    for (HWND r : {rdoInput_, rdoPower_, rdoBoth_}) {
+    for (HWND r : {rdoInput_, rdoPower_, rdoSystem_, rdoBoth_}) {
         const SIZE sz = ui::CustomSize(r, ui::CustomKind::Radio, font, dpi, s.InnerWidth());
         s.Full(r, sz.cy, 2);
     }

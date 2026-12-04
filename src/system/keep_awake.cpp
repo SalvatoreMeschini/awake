@@ -71,8 +71,8 @@ void KeepAwake::Apply(bool keepAwake, bool locked) {
 
 void KeepAwake::Update() {
     const bool on = active_ && !waitingForUser_;
-    const bool inputWanted = on && method_ != Method::PowerRequest && !locked_;
-    // A power request is held for the PowerRequest/Both methods, while the session is locked (input cannot reach
+    const bool inputWanted = on && UsesInput(method_) && !locked_;
+    // A power request is held for the methods other than Input, while the session is locked (input cannot reach
     // the desktop), and while input injection is failing.
     const bool powerWanted = on && (method_ != Method::Input || locked_ || selfHeal_);
     SetPowerRequest(powerWanted);
@@ -85,7 +85,7 @@ void KeepAwake::Update() {
             ::KillTimer(hwnd_, kTimerVerify);
         }
         checkArmed_ = false;
-        if (!active_ || method_ == Method::PowerRequest) selfHeal_ = false;
+        if (!active_ || !UsesInput(method_)) selfHeal_ = false;
     }
 }
 
@@ -188,7 +188,7 @@ bool KeepAwake::OnTimer(UINT_PTR id) {
     if (id == kTimerCheck) {
         checkArmed_ = false;
         ::KillTimer(hwnd_, kTimerCheck);
-        if (active_ && !waitingForUser_ && method_ != Method::PowerRequest && !locked_) Check();
+        if (active_ && !waitingForUser_ && UsesInput(method_) && !locked_) Check();
         return true;
     }
     if (id == kTimerVerify) {
@@ -214,28 +214,33 @@ void KeepAwake::UserPresent() {
 }
 
 void KeepAwake::SetPowerRequest(bool on) {
-    if (on == requestOn_) return;
-    if (on) {
+    // SystemOnly leaves the screen out: it turns off after the Windows timeout while the PC stays awake.
+    const bool display = on && method_ != Method::SystemOnly;
+    if (on == systemOn_ && display == displayOn_) return;
+    if (on && !request_) {
+        REASON_CONTEXT ctx{};
+        ctx.Version = POWER_REQUEST_CONTEXT_VERSION;
+        ctx.Flags = POWER_REQUEST_CONTEXT_SIMPLE_STRING;
+        ctx.Reason.SimpleReasonString = reason_;
+        request_.Reset(::PowerCreateRequest(&ctx));
         if (!request_) {
-            REASON_CONTEXT ctx{};
-            ctx.Version = POWER_REQUEST_CONTEXT_VERSION;
-            ctx.Flags = POWER_REQUEST_CONTEXT_SIMPLE_STRING;
-            ctx.Reason.SimpleReasonString = reason_;
-            request_.Reset(::PowerCreateRequest(&ctx));
-            if (!request_) {
-                AWAKE_LOG(L"PowerCreateRequest failed (error %lu)", ::GetLastError());
-                return;
-            }
+            AWAKE_LOG(L"PowerCreateRequest failed (error %lu)", ::GetLastError());
+            return;
         }
-        const bool sys = ::PowerSetRequest(request_.Get(), PowerRequestSystemRequired) != FALSE;
-        const bool disp = ::PowerSetRequest(request_.Get(), PowerRequestDisplayRequired) != FALSE;
-        requestOn_ = sys || disp;
-        if (requestOn_ && !(sys && disp)) AWAKE_LOG(L"PowerSetRequest partially failed");
-    } else {
-        if (request_) {
-            ::PowerClearRequest(request_.Get(), PowerRequestSystemRequired);
-            ::PowerClearRequest(request_.Get(), PowerRequestDisplayRequired);
-        }
-        requestOn_ = false;
     }
+    // Requests are counted, so each type is set at most once and cleared only if it was set.
+    systemOn_ = SwitchRequest(PowerRequestSystemRequired, systemOn_, on);
+    displayOn_ = SwitchRequest(PowerRequestDisplayRequired, displayOn_, display);
+    requestOn_ = systemOn_ || displayOn_;
+}
+
+bool KeepAwake::SwitchRequest(POWER_REQUEST_TYPE type, bool isOn, bool on) {
+    if (isOn == on || !request_) return isOn && request_;
+    if (!on) {
+        ::PowerClearRequest(request_.Get(), type);
+        return false;
+    }
+    if (::PowerSetRequest(request_.Get(), type)) return true;
+    AWAKE_LOG(L"PowerSetRequest(%d) failed (error %lu)", static_cast<int>(type), ::GetLastError());
+    return false;
 }

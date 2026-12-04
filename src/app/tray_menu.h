@@ -15,6 +15,7 @@ struct Choice {
         EditSchedule,
         ActiveFor,
         InactiveFor,
+        ScreenOff,
         Settings,
         About,
         Exit
@@ -23,7 +24,8 @@ struct Choice {
     uint32_t minutes = 0;  // ActiveFor / InactiveFor
 };
 
-// Shows the menu at 'pt' (screen coordinates) and returns what the user picked.
-Choice Show(HWND owner, POINT pt, const Status& status, const durations::List& list);
+// Shows the menu at 'pt' (screen coordinates) and returns what the user picked. 'screenOff' adds "Turn off the screen
+// now" (pointless while Awake simulates input: the next key it presses would turn the screen back on).
+Choice Show(HWND owner, POINT pt, const Status& status, const durations::List& list, bool screenOff);
 
 }  // namespace traymenu

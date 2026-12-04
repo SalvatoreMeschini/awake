@@ -98,6 +98,26 @@ TEST(settings_switch_spellings) {
     // Names are not case-sensitive.
     Read("[KeepAwake]\nMode=off\nMethod=powerrequest\nKey=mousenudge\n[General]\nTheme=LIGHT\n", s);
     CHECK(s.mode == Mode::Off && s.method == Method::PowerRequest && s.key.mouse && s.theme == Theme::Light);
+    Read("[KeepAwake]\nMethod=systemonly\n", s);
+    CHECK(s.method == Method::SystemOnly);
+}
+
+TEST(settings_method_roundtrip) {
+    for (Method m : {Method::Input, Method::PowerRequest, Method::Both, Method::SystemOnly}) {
+        Settings a;
+        a.method = m;
+        ini::Writer w;
+        WriteSettings(a, w);
+        ini::Document d;
+        auto bytes = w.Bytes();
+        CHECK(d.Parse({reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()}, {nullptr}));
+        Settings b;
+        b.method = m == Method::Input ? Method::Both : Method::Input;  // must be overwritten
+        ReadSettings(d, b);
+        CHECK(b.method == m);
+    }
+    CHECK(UsesInput(Method::Input) && UsesInput(Method::Both));
+    CHECK(!UsesInput(Method::PowerRequest) && !UsesInput(Method::SystemOnly));
 }
 
 TEST(settings_roundtrip) {
