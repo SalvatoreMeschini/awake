@@ -1,4 +1,4 @@
-// Base class for the on-demand top-level windows (Settings, About).
+// Base class for the on-demand top-level windows (Settings, About, Active until).
 // (C) 2026 Salvatore Meschini. MIT License.
 #pragma once
 
@@ -7,7 +7,7 @@
 
 #include <cstdint>
 
-enum class WindowKind : uint8_t { Settings, About };
+enum class WindowKind : uint8_t { Settings, About, Until };
 
 class Window {
 public:

@@ -12,6 +12,7 @@
 #include "ui/planner.h"
 #include "ui/settings/settings_window.h"
 #include "ui/theme.h"
+#include "ui/until_window.h"
 #include "util/debug.h"
 
 #include <commctrl.h>
@@ -122,7 +123,9 @@ int App::Run(HINSTANCE inst, const wchar_t* cmdLine) {
     theme::Init();
     theme::SetPreference(settings_.theme);
 
-    modes_.Restore(settings_.mode);
+    // A running Active until carries on after a restart while its time is still ahead.
+    modes_.Restore(settings_.mode, settings_.activeUntil, until::NowUtc());
+    SyncModeSettings();
     if (!CreateHiddenWindow()) return 1;
 
     cond_.Init(hwnd_);
@@ -197,6 +200,7 @@ void App::Shutdown() {
     shutDown_ = true;
     settingsWnd_.reset();
     aboutWnd_.reset();
+    untilWnd_.reset();
     tray_.Remove();
     keep_.Shutdown();
     cond_.Shutdown();
@@ -208,7 +212,7 @@ void App::Shutdown() {
         ::KillTimer(hwnd_, kTimerTrayPromote);
         ::KillTimer(hwnd_, kTimerScreenOff);
     }
-    settings_.mode = modes_.Persistent();
+    SyncModeSettings();
     Save();
     if (hwnd_) {
         HWND h = hwnd_;
@@ -268,6 +272,9 @@ LRESULT App::OnMessage(UINT msg, WPARAM wp, LPARAM lp) {
             break;
         case WindowKind::About:
             if (aboutWnd_ && !aboutWnd_->Hwnd()) aboutWnd_.reset();
+            break;
+        case WindowKind::Until:
+            if (untilWnd_ && !untilWnd_->Hwnd()) untilWnd_.reset();
             break;
         }
         return 0;
@@ -335,7 +342,7 @@ LRESULT App::OnMessage(UINT msg, WPARAM wp, LPARAM lp) {
             // The session may end right after this returns: save now and release what Windows sees, but leave
             // the teardown to the message loop (this can arrive inside a modal loop owned by a window). If the
             // session does not end after all (Restart Manager), the posted quit still closes Awake cleanly.
-            settings_.mode = modes_.Persistent();
+            SyncModeSettings();
             Save();
             keep_.Shutdown();
             tray_.Remove();
@@ -393,7 +400,9 @@ void App::PromoteTrayIcon() {
 void App::Evaluate() {
     if (!hwnd_) return;
     const uint64_t now = ::GetTickCount64();
-    if (modes_.Update(now)) OnModeChanged();
+    const uint64_t utcNow = until::NowUtc();
+    const bool ended = modes_.Update(now);
+    if (modes_.UpdateUntil(utcNow) || ended) OnModeChanged();
 
     SYSTEMTIME local{};
     ::GetLocalTime(&local);
@@ -409,8 +418,12 @@ void App::Evaluate() {
     eff_ = ::Evaluate(in);
     keep_.Apply(eff_.keepAwake, cond_.Locked());
 
-    // One timer for the end of a timed mode.
-    if (IsTimed(modes_.Current()))
+    // One timer for the end of a timed mode. Active until follows the wall clock: a clock change (WM_TIMECHANGE)
+    // or a resume evaluates again, and a target more than 24 days away re-arms when the clamped timer fires.
+    if (modes_.Current() == Mode::ActiveUntil)
+        ::SetCoalescableTimer(hwnd_, kTimerModeEnd, ClampTimer(modes_.RemainingUntilMs(utcNow)), nullptr,
+                              kTimerTolerance);
+    else if (IsTimed(modes_.Current()))
         ::SetCoalescableTimer(hwnd_, kTimerModeEnd, ClampTimer(modes_.RemainingMs(now)), nullptr, kTimerTolerance);
     else ::KillTimer(hwnd_, kTimerModeEnd);
 
@@ -436,17 +449,24 @@ Status App::CurrentStatus() const {
     s.scheduleActive = scheduleActive_;
     s.hasNextTransition = hasNextTransition_;
     s.nextTransition = nextTransition_;
-    s.remainingMs = modes_.RemainingMs(::GetTickCount64());
+    s.remainingMs =
+        s.mode == Mode::ActiveUntil ? modes_.RemainingUntilMs(until::NowUtc()) : modes_.RemainingMs(::GetTickCount64());
     s.timedMinutes = modes_.TimedMinutes();
+    s.untilUtc = modes_.UntilUtc();
     return s;
 }
 
-void App::PersistMode() {
+bool App::SyncModeSettings() {
     const Mode m = modes_.Persistent();
-    if (settings_.mode != m) {
-        settings_.mode = m;
-        Save();
-    }
+    const uint64_t until = modes_.UntilUtc();
+    if (settings_.mode == m && settings_.activeUntil == until) return false;
+    settings_.mode = m;
+    settings_.activeUntil = until;
+    return true;
+}
+
+void App::PersistMode() {
+    if (SyncModeSettings()) Save();
 }
 
 void App::OnModeChanged() {
@@ -476,7 +496,8 @@ void App::ShowMenu(POINT pt) {
     Evaluate();             // the menu shows fresh state
     menuOpen_ = true;
     const Status shown = CurrentStatus();
-    const traymenu::Choice c = traymenu::Show(hwnd_, pt, shown, settings_.durations, !UsesInput(settings_.method));
+    const traymenu::Choice c =
+        traymenu::Show(hwnd_, pt, shown, settings_.durations, settings_.recentUntil, !UsesInput(settings_.method));
     menuOpen_ = false;
     if (!hwnd_) return;  // the session ended while the menu was open
 
@@ -486,6 +507,8 @@ void App::ShowMenu(POINT pt) {
     const bool timedChoice = c.kind == K::ActiveFor || c.kind == K::InactiveFor;
     const Mode chosen = c.kind == K::ActiveFor ? Mode::ActiveFor : Mode::InactiveFor;
     if (timedChoice && shown.mode == chosen && shown.timedMinutes == c.minutes && modes_.Current() != chosen) return;
+    // The same for the ticked Active until: if it ended (or changed) while the menu was open, leave things alone.
+    if (c.kind == K::UntilCancel && modes_.UntilUtc() != shown.untilUtc) return;
     bool changed = false;
     switch (c.kind) {
     case K::None: break;
@@ -493,6 +516,9 @@ void App::ShowMenu(POINT pt) {
     case K::FollowSchedule: changed = modes_.ClickFollowSchedule(); break;
     case K::ActiveFor: changed = modes_.ClickTimed(Mode::ActiveFor, c.minutes, ::GetTickCount64()); break;
     case K::InactiveFor: changed = modes_.ClickTimed(Mode::InactiveFor, c.minutes, ::GetTickCount64()); break;
+    case K::UntilRecent: StartUntil(c.utc, static_cast<int>(c.minutes)); break;
+    case K::UntilCancel: changed = modes_.CancelTimed(); break;
+    case K::UntilChoose: ShowUntil(); break;
     case K::ScreenOff: ::SetTimer(hwnd_, kTimerScreenOff, kScreenOffDelayMs, nullptr); break;
     case K::EditSchedule: ShowSettings(PageId::Schedule); break;
     case K::Settings: ShowSettings(); break;
@@ -508,12 +534,14 @@ void App::ShowMenu(POINT pt) {
 Window* App::RootWindow(HWND root) const {
     if (settingsWnd_ && settingsWnd_->Hwnd() == root) return settingsWnd_.get();
     if (aboutWnd_ && aboutWnd_->Hwnd() == root) return aboutWnd_.get();
+    if (untilWnd_ && untilWnd_->Hwnd() == root) return untilWnd_.get();
     return nullptr;
 }
 
 void App::ForEachWindow(void (*fn)(Window&)) {
     if (settingsWnd_ && settingsWnd_->Hwnd()) fn(*settingsWnd_);
     if (aboutWnd_ && aboutWnd_->Hwnd()) fn(*aboutWnd_);
+    if (untilWnd_ && untilWnd_->Hwnd()) fn(*untilWnd_);
 }
 
 void App::OnThemeChanged() {
@@ -558,6 +586,26 @@ void App::ShowAbout() {
     if (!aboutWnd_->Create()) aboutWnd_.reset();
 }
 
+void App::ShowUntil() {
+    EnsureUi();
+    if (untilWnd_ && untilWnd_->Hwnd()) {
+        untilWnd_->Activate();
+        return;
+    }
+    untilWnd_ = std::make_unique<UntilWindow>();
+    if (!untilWnd_->Create()) untilWnd_.reset();
+}
+
+bool App::StartUntil(uint64_t utc, int minuteOfDay) {
+    if (!modes_.StartUntil(utc, until::NowUtc())) return false;
+    until::Remember(settings_.recentUntil, minuteOfDay);
+    SyncModeSettings();
+    Save();
+    if (settingsWnd_ && settingsWnd_->Hwnd()) settingsWnd_->OnModeChanged();
+    Evaluate();
+    return true;
+}
+
 void App::OnWindowClosed(WindowKind kind) {
     // Deleting the object must wait until its window procedure has returned.
     if (hwnd_) ::PostMessageW(hwnd_, kMsgWindowClosed, static_cast<WPARAM>(kind), 0);
@@ -593,10 +641,11 @@ bool App::ApplySettings(const SettingsDraft& d) {
         keep_.SetReason(i18n::Tr(S::PowerReason));
         // The Settings window closes after Save; About is re-created in the new language.
         if (aboutWnd_ && aboutWnd_->Hwnd()) aboutWnd_->Relocalize();
+        if (untilWnd_ && untilWnd_->Hwnd()) untilWnd_->Relocalize();
     }
     keep_.Configure(settings_.method, settings_.key, settings_.fullKeyPress, settings_.idleSeconds);
     modes_.SetFollowSchedule(d.follow);
-    settings_.mode = modes_.Persistent();
+    SyncModeSettings();
     Evaluate();
     return Save();
 }
@@ -655,8 +704,8 @@ void Report(const wchar_t* text) {
 
 int App::RunSelfTest() {
     // AWAKE_SELFTEST_MASK (diagnostics): bit n = show Settings page n, bit 8 = open Settings at all,
-    // bit 9 = open About. Default: everything.
-    DWORD mask = 0x3FF;
+    // bit 9 = open About, bit 10 = open Active until. Default: everything.
+    DWORD mask = 0x7FF;
     wchar_t env[16];
     if (::GetEnvironmentVariableW(L"AWAKE_SELFTEST_MASK", env, 16)) {
         uint32_t v = 0;
@@ -688,6 +737,12 @@ int App::RunSelfTest() {
             ShowAbout();
             Pump();
             if (aboutWnd_ && aboutWnd_->Hwnd()) ::DestroyWindow(aboutWnd_->Hwnd());
+            Pump();
+        }
+        if (mask & 0x400) {
+            ShowUntil();
+            Pump();
+            if (untilWnd_ && untilWnd_->Hwnd()) ::DestroyWindow(untilWnd_->Hwnd());
             Pump();
         }
     };

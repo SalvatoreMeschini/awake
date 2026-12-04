@@ -102,6 +102,27 @@ TEST(settings_switch_spellings) {
     CHECK(s.method == Method::SystemOnly);
 }
 
+TEST(settings_until_roundtrip) {
+    Settings a;
+    CHECK(until::ParseUtc(L"2026-12-07T08:00Z", a.activeUntil));
+    until::Remember(a.recentUntil, 9 * 60);
+    until::Remember(a.recentUntil, 18 * 60);
+    ini::Writer w;
+    WriteSettings(a, w);
+    ini::Document d;
+    auto bytes = w.Bytes();
+    CHECK(d.Parse({reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()}, {nullptr}));
+    Settings b;
+    ReadSettings(d, b);
+    CHECK_EQ(b.activeUntil, a.activeUntil);
+    CHECK(b.recentUntil == a.recentUntil);
+    // Nothing is written when there is nothing to remember, and garbage is ignored.
+    Settings plain, c;
+    CHECK(plain.activeUntil == 0 && plain.recentUntil.count == 0);
+    Read("[KeepAwake]\nActiveUntil=tomorrow\nRecentUntil=lunch\n", c);
+    CHECK(c.activeUntil == 0 && c.recentUntil.count == 0);
+}
+
 TEST(settings_method_roundtrip) {
     for (Method m : {Method::Input, Method::PowerRequest, Method::Both, Method::SystemOnly}) {
         Settings a;

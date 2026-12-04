@@ -20,10 +20,14 @@ enum : UINT {
     kCmdAbout,
     kCmdExit,
     kCmdScreenOff,
+    kCmdUntilCancel,
+    kCmdUntilChoose,
     kCmdActiveForFirst = 200,
     kCmdInactiveForFirst = 300,
+    kCmdUntilRecentFirst = 400,
 };
 static_assert(kCmdActiveForFirst + durations::kMaxCount <= kCmdInactiveForFirst, "command ranges overlap");
+static_assert(kCmdInactiveForFirst + durations::kMaxCount <= kCmdUntilRecentFirst, "command ranges overlap");
 
 // Menu icons (Segoe Fluent Icons / MDL2 Assets code points).
 constexpr wchar_t kIconActive = 0xEC32;       // coffee cup: stay awake
@@ -31,6 +35,7 @@ constexpr wchar_t kIconScheduled = 0xE787;    // calendar
 constexpr wchar_t kIconFollow = 0xEC92;       // calendar with a clock
 constexpr wchar_t kIconEdit = 0xE70F;         // pencil
 constexpr wchar_t kIconActiveFor = 0xE916;    // stopwatch
+constexpr wchar_t kIconActiveUntil = 0xE823;  // clock
 constexpr wchar_t kIconInactiveFor = 0xE708;  // moon: let it sleep
 constexpr wchar_t kIconScreenOff = 0xE7F4;    // monitor
 constexpr wchar_t kIconSettings = 0xE713;     // gear
@@ -82,7 +87,8 @@ void AppendSeparator(HMENU menu) {
 
 }  // namespace
 
-Choice Show(HWND owner, POINT pt, const Status& st, const durations::List& list, bool screenOff) {
+Choice Show(HWND owner, POINT pt, const Status& st, const durations::List& list, const until::Recent& recent,
+            bool screenOff) {
     Choice choice;
     UniqueMenu menu(::CreatePopupMenu());
     if (!menu) return choice;
@@ -118,11 +124,11 @@ Choice Show(HWND owner, POINT pt, const Status& st, const durations::List& list,
     }
 
     // Active for / Inactive for, from the user's list of durations.
-    for (int pass = 0; pass < 2; ++pass) {
+    auto addTimed = [&](int pass) {
         const Mode timed = pass == 0 ? Mode::ActiveFor : Mode::InactiveFor;
         const UINT first = pass == 0 ? kCmdActiveForFirst : kCmdInactiveForFirst;
         HMENU sub = ::CreatePopupMenu();
-        if (!sub) continue;
+        if (!sub) return;
         for (size_t i = 0; i < list.count; ++i) {
             durations::MenuLabel(list.minutes[i], text, std::size(text));
             AppendItem(sub, first + static_cast<UINT>(i), text, mode == timed && st.timedMinutes == list.minutes[i],
@@ -136,7 +142,51 @@ Choice Show(HWND owner, POINT pt, const Status& st, const durations::List& list,
         }
         const HBITMAP timedIcon = icons.Get(pass == 0 ? kIconActiveFor : kIconInactiveFor, mode == timed);
         AppendItem(menu.Get(), 0, label.c_str(), mode == timed, true, timedIcon, sub);
-    }
+    };
+
+    // Active until > the running target (ticked: click to end it), recent times at their next occurrence, and
+    // "Choose date and time...". The targets are worked out now, so the item clicked is the time that was shown.
+    SYSTEMTIME now{};
+    ::GetLocalTime(&now);
+    uint64_t recentUtc[until::kMaxRecent]{};
+    auto addUntil = [&]() {
+        HMENU sub = ::CreatePopupMenu();
+        if (!sub) return;
+        const bool running = mode == Mode::ActiveUntil;
+        SYSTEMTIME target{};
+        if (running && until::UtcToLocal(st.untilUtc, target)) {
+            status::FormatDeadline(target, now, text, std::size(text));
+            AppendItem(sub, kCmdUntilCancel, text, true, true);
+            AppendSeparator(sub);
+        } else {
+            target = now;
+        }
+        int shown = 0;
+        for (int i = 0; i < recent.count; ++i) {
+            const SYSTEMTIME at = until::NextOccurrence(now, recent.minutes[i]);
+            uint64_t utc = 0;
+            if (!until::LocalToUtc(at, utc) || (running && utc == st.untilUtc)) continue;
+            recentUtc[i] = utc;
+            wchar_t time[32];
+            status::FormatTime(at, time, std::size(time));
+            i18n::FmtId(label, at.wDay == now.wDay ? S::MenuUntilToday : S::MenuUntilTomorrow, time);
+            AppendItem(sub, kCmdUntilRecentFirst + static_cast<UINT>(i), label.c_str(), false, true);
+            ++shown;
+        }
+        if (shown) AppendSeparator(sub);
+        AppendItem(sub, kCmdUntilChoose, i18n::Tr(S::MenuUntilChoose), false, false);
+        if (running) {
+            status::FormatDeadline(target, now, text, std::size(text));
+            i18n::FmtId(label, S::MenuActiveUntilAt, text);
+        } else {
+            label.Assign(i18n::Tr(S::MenuActiveUntil));
+        }
+        AppendItem(menu.Get(), 0, label.c_str(), running, true, icons.Get(kIconActiveUntil, running), sub);
+    };
+
+    addTimed(0);
+    addUntil();
+    addTimed(1);
 
     AppendSeparator(menu.Get());
     if (screenOff)
@@ -159,15 +209,25 @@ Choice Show(HWND owner, POINT pt, const Status& st, const durations::List& list,
     else if (cmd == kCmdFollowSchedule) choice.kind = K::FollowSchedule;
     else if (cmd == kCmdEditSchedule) choice.kind = K::EditSchedule;
     else if (cmd == kCmdScreenOff) choice.kind = K::ScreenOff;
-    else if (cmd == kCmdSettings) choice.kind = K::Settings;
+    else if (cmd == kCmdUntilCancel) choice.kind = K::UntilCancel;
+    else if (cmd == kCmdUntilChoose) choice.kind = K::UntilChoose;
+    else if (cmd >= kCmdUntilRecentFirst && cmd - kCmdUntilRecentFirst < recent.count &&
+             cmd - kCmdUntilRecentFirst < until::kMaxRecent) {
+        const int i = static_cast<int>(cmd - kCmdUntilRecentFirst);
+        choice.kind = K::UntilRecent;
+        choice.minutes = recent.minutes[i];
+        choice.utc = recentUtc[i];
+    } else if (cmd == kCmdSettings) choice.kind = K::Settings;
     else if (cmd == kCmdAbout) choice.kind = K::About;
     else if (cmd == kCmdExit) choice.kind = K::Exit;
-    else if (cmd >= kCmdActiveForFirst && cmd < kCmdActiveForFirst + list.count) {
+    else if (const size_t i = cmd - kCmdActiveForFirst;
+             cmd >= kCmdActiveForFirst && i < list.count && i < durations::kMaxCount) {
         choice.kind = K::ActiveFor;
-        choice.minutes = list.minutes[cmd - kCmdActiveForFirst];
-    } else if (cmd >= kCmdInactiveForFirst && cmd < kCmdInactiveForFirst + list.count) {
+        choice.minutes = list.minutes[i];
+    } else if (const size_t j = cmd - kCmdInactiveForFirst;
+               cmd >= kCmdInactiveForFirst && j < list.count && j < durations::kMaxCount) {
         choice.kind = K::InactiveFor;
-        choice.minutes = list.minutes[cmd - kCmdInactiveForFirst];
+        choice.minutes = list.minutes[j];
     }
     return choice;
 }

@@ -75,6 +75,12 @@
     <ClCompile Include="src\system\tray_promote.cpp">
       <Filter>Source Files\system</Filter>
     </ClCompile>
+    <ClCompile Include="src\core\until.cpp">
+      <Filter>Source Files\core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\until_window.cpp">
+      <Filter>Source Files\ui</Filter>
+    </ClCompile>
     <ClCompile Include="src\ui\about_window.cpp">
       <Filter>Source Files\ui</Filter>
     </ClCompile>
@@ -164,6 +170,12 @@
     </ClInclude>
     <ClInclude Include="src\system\tray_promote.h">
       <Filter>Source Files\system</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\until.h">
+      <Filter>Source Files\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\until_window.h">
+      <Filter>Source Files\ui</Filter>
     </ClInclude>
     <ClInclude Include="src\ui\about_window.h">
       <Filter>Source Files\ui</Filter>

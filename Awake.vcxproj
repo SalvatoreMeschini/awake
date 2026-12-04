@@ -161,6 +161,8 @@ exit /b 0</Command>
     <ClCompile Include="src\system\keep_awake.cpp" />
     <ClCompile Include="src\system\settings_store.cpp" />
     <ClCompile Include="src\system\tray_promote.cpp" />
+    <ClCompile Include="src\core\until.cpp" />
+    <ClCompile Include="src\ui\until_window.cpp" />
     <ClCompile Include="src\ui\about_window.cpp" />
     <ClCompile Include="src\ui\controls.cpp" />
     <ClCompile Include="src\ui\layout.cpp" />
@@ -193,6 +195,8 @@ exit /b 0</Command>
     <ClInclude Include="src\system\keep_awake.h" />
     <ClInclude Include="src\system\settings_store.h" />
     <ClInclude Include="src\system\tray_promote.h" />
+    <ClInclude Include="src\core\until.h" />
+    <ClInclude Include="src\ui\until_window.h" />
     <ClInclude Include="src\ui\about_window.h" />
     <ClInclude Include="src\ui\controls.h" />
     <ClInclude Include="src\ui\layout.h" />

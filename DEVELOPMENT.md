@@ -76,10 +76,10 @@ These builds also honour `AWAKE_TEST_INSTANCE=1`, which lets a test copy run nex
 ```
 src/app/            entry point, the app controller (hidden window, timers), tray icon and tray menu
 src/core/           platform-independent logic covered by the unit tests: modes, schedule, durations,
-                    settings model, INI parser, translations
+                    Active until (times of day, recent times), settings model, INI parser, translations
 src/system/         Windows integration: keep-awake engine, lock and power conditions, settings file,
                     startup entry
-src/ui/             theme, custom controls, layout helpers, weekly planner, About window
+src/ui/             theme, custom controls, layout helpers, weekly planner, About and Active until windows
 src/ui/settings/    the Settings window and one class per tab
 src/util/           small helpers: handle wrappers, COM pointer, fixed-size strings
 tests/              unit tests (a tiny self-contained test runner)
@@ -124,6 +124,15 @@ The conditions come from `WTSRegisterSessionNotification` (lock and unlock), and
 After an unattended wake (`PBT_APMRESUMEAUTOMATIC`), Awake does nothing until a user is back (a
 `PBT_APMRESUMESUSPEND`, or the session being unlocked or signed in to), so a scheduled wake-up doesn't keep the PC
 on.
+
+## Timers
+
+*Active for* and *Inactive for* count down on `GetTickCount64`, so they last as long as they say whatever the
+clock does, and they aren't saved. *Active until* is a point on the wall clock instead: the target is a UTC
+`FILETIME` (converted from the local day and time with `TzSpecificLocalTimeToSystemTime`, so daylight saving
+changes in between are handled), it's saved as `ActiveUntil` and resumed at startup while it's still ahead. Both
+kinds share one coalescable timer (`ClampTimer` keeps it under the 24.8-day limit; a later target re-arms when it
+fires), and a clock change (`WM_TIMECHANGE`) or a resume from sleep evaluates the target again.
 
 ## Graphics
 

@@ -16,7 +16,7 @@ constexpr int kIdCopy = 1001;
 
 // Reads the file version from the VERSIONINFO resource (VS_FIXEDFILEINFO), without version.dll.
 void ReadVersion(WBuf<32>& out) {
-    out.Assign(L"1.0.0");
+    out.Assign(L"1.1.0");  // keep in step with AWAKE_VERSION_STR in res/resource.h
     HRSRC res = ::FindResourceW(nullptr, MAKEINTRESOURCEW(VS_VERSION_INFO), MAKEINTRESOURCEW(16) /* RT_VERSION */);
     if (!res) return;
     HGLOBAL mem = ::LoadResource(nullptr, res);

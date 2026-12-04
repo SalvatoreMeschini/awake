@@ -151,6 +151,11 @@ void ReadSettings(const ini::Document& doc, Settings& s) {
     ReadBool(doc, L"KeepAwake", L"PauseWhenLocked", s.pauseWhenLocked);
     ReadBool(doc, L"KeepAwake", L"OnlyOnAC", s.onlyOnAc);
     if (const wchar_t* v = doc.Get(L"KeepAwake", L"Durations")) durations::Parse(v, s.durations);
+    if (const wchar_t* v = doc.Get(L"KeepAwake", L"ActiveUntil")) {
+        uint64_t utc = 0;
+        if (until::ParseUtc(v, utc)) s.activeUntil = utc;
+    }
+    if (const wchar_t* v = doc.Get(L"KeepAwake", L"RecentUntil")) until::ParseRecent(v, s.recentUntil);
 
     if (doc.HasSection(L"Schedule")) {
         if (const wchar_t* v = doc.Get(L"Schedule", L"WorkDays")) {
@@ -217,6 +222,16 @@ void WriteSettings(const Settings& s, ini::Writer& w) {
         wchar_t list[durations::kMaxCount * 8 + 8];
         durations::Format(s.durations, list, std::size(list));
         w.Value(L"Durations", list);
+    }
+    if (s.activeUntil) {
+        wchar_t when[24];
+        until::FormatUtc(s.activeUntil, when, std::size(when));
+        w.Value(L"ActiveUntil", when);
+    }
+    if (s.recentUntil.count) {
+        wchar_t recent[32];
+        until::FormatRecent(s.recentUntil, recent, std::size(recent));
+        w.Value(L"RecentUntil", recent);
     }
     w.Blank();
 

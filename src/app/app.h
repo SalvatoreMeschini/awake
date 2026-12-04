@@ -19,6 +19,7 @@
 
 class SettingsWindow;
 class AboutWindow;
+class UntilWindow;
 
 // Unique names shared by both instances (single-instance detection).
 #define AWAKE_GUID L"{6B1F3C2E-8D4A-4E7B-9C51-2A7F0E3D9B84}"
@@ -53,7 +54,11 @@ public:
     void ShowSettings(PageId page);
     void ShowSettings();  // keeps the current tab when Settings is already open
     void ShowAbout();
+    void ShowUntil();
     void OnWindowClosed(WindowKind kind);
+    // Active until 'utc' (UTC FILETIME), chosen as the time of day 'minuteOfDay' (remembered for the tray menu).
+    // Returns false, changing nothing, when that time has already passed.
+    bool StartUntil(uint64_t utc, int minuteOfDay);
 
 private:
     App() = default;
@@ -72,6 +77,9 @@ private:
     void PromoteTrayIcon();
     void ShowMenu(POINT pt);
     void OnModeChanged();
+    // Copies the saved part of the mode (the persistent mode and the Active until target) into settings_.
+    // Returns true when it changed.
+    bool SyncModeSettings();
     void PersistMode();
     bool Save();
     void Shutdown();
@@ -111,4 +119,5 @@ private:
 
     std::unique_ptr<SettingsWindow> settingsWnd_;
     std::unique_ptr<AboutWindow> aboutWnd_;
+    std::unique_ptr<UntilWindow> untilWnd_;
 };

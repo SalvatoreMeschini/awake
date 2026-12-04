@@ -6,10 +6,16 @@ void ModeMachine::SetPersistent(Mode m) {
     mode_ = m;
     previous_ = Mode::Off;
     endTick_ = 0;
+    untilUtc_ = 0;
     minutes_ = 0;
 }
 
 void ModeMachine::Restore(Mode persistent) { SetPersistent(IsPersistent(persistent) ? persistent : Mode::Active); }
+
+void ModeMachine::Restore(Mode persistent, uint64_t untilUtc, uint64_t nowUtc) {
+    Restore(persistent);
+    StartUntil(untilUtc, nowUtc);
+}
 
 bool ModeMachine::ClickActive() {
     SetPersistent(mode_ == Mode::Active ? Mode::Off : Mode::Active);
@@ -32,6 +38,23 @@ bool ModeMachine::ClickTimed(Mode timed, uint32_t minutes, uint64_t now) {
     mode_ = timed;
     minutes_ = minutes;
     endTick_ = now + uint64_t{minutes} * 60000u;
+    untilUtc_ = 0;
+    return true;
+}
+
+bool ModeMachine::StartUntil(uint64_t untilUtc, uint64_t nowUtc) {
+    if (untilUtc <= nowUtc) return false;
+    if (!IsTimed(mode_)) previous_ = mode_;
+    mode_ = Mode::ActiveUntil;
+    untilUtc_ = untilUtc;
+    endTick_ = 0;
+    minutes_ = 0;
+    return true;
+}
+
+bool ModeMachine::CancelTimed() {
+    if (!IsTimed(mode_)) return false;
+    SetPersistent(previous_);
     return true;
 }
 
@@ -49,7 +72,15 @@ bool ModeMachine::SetFollowSchedule(bool follow) {
 }
 
 bool ModeMachine::Update(uint64_t now) {
-    if (IsTimed(mode_) && now >= endTick_) {
+    if ((mode_ == Mode::ActiveFor || mode_ == Mode::InactiveFor) && now >= endTick_) {
+        SetPersistent(previous_);
+        return true;
+    }
+    return false;
+}
+
+bool ModeMachine::UpdateUntil(uint64_t nowUtc) {
+    if (mode_ == Mode::ActiveUntil && nowUtc >= untilUtc_) {
         SetPersistent(previous_);
         return true;
     }
@@ -59,7 +90,8 @@ bool ModeMachine::Update(uint64_t now) {
 bool ModeWantsAwake(Mode mode, bool scheduleActiveNow) {
     switch (mode) {
     case Mode::Active:
-    case Mode::ActiveFor: return true;
+    case Mode::ActiveFor:
+    case Mode::ActiveUntil: return true;
     case Mode::Scheduled: return scheduleActiveNow;
     case Mode::Off:
     case Mode::InactiveFor: return false;

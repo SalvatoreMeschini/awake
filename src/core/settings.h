@@ -7,6 +7,7 @@
 #include "core/durations.h"
 #include "core/mode.h"
 #include "core/schedule.h"
+#include "core/until.h"
 #include "util/wstr.h"
 
 #include <cstdint>
@@ -53,6 +54,8 @@ struct Settings {
     bool pauseWhenLocked = false;
     bool onlyOnAc = false;
     durations::List durations = durations::Defaults();
+    uint64_t activeUntil = 0;   // a running "Active until" (UTC FILETIME), resumed at startup; 0 = none
+    until::Recent recentUntil;  // recent "Active until" times of day, for the tray menu
     schedule::WeekMask week = schedule::DefaultWeek();
     schedule::DayMask workDays = 0;  // [Schedule] WorkDays; 0 = follow the Windows region
     WindowPos settingsPos;

@@ -133,3 +133,55 @@ TEST(mode_effective_conditions) {
     in.onBattery = true;
     CHECK(Evaluate(in).pause == PauseReason::None);  // nothing to pause
 }
+
+TEST(mode_until_returns_to_previous) {
+    constexpr uint64_t kHour = 36000000000ull;  // FILETIME ticks
+    const uint64_t now = 133000000000000000ull;
+    ModeMachine m;
+    m.Restore(Mode::Scheduled);
+    CHECK(!m.StartUntil(now, now));  // not in the future
+    CHECK(m.Current() == Mode::Scheduled);
+    CHECK(m.StartUntil(now + kHour, now));
+    CHECK(m.Current() == Mode::ActiveUntil);
+    CHECK(m.Persistent() == Mode::Scheduled);
+    CHECK_EQ(m.UntilUtc(), now + kHour);
+    CHECK_EQ(m.RemainingUntilMs(now), uint64_t{3600000});
+    CHECK(ModeWantsAwake(Mode::ActiveUntil, false));
+    CHECK(!m.UpdateUntil(now + kHour - 1));
+    CHECK(!m.Update(0));  // the tick clock doesn't end it
+    CHECK(m.UpdateUntil(now + kHour));
+    CHECK(m.Current() == Mode::Scheduled);
+    CHECK_EQ(m.UntilUtc(), uint64_t{0});
+}
+
+TEST(mode_until_chains_with_timers_and_cancels) {
+    constexpr uint64_t kHour = 36000000000ull;
+    const uint64_t now = 133000000000000000ull;
+    ModeMachine m;
+    m.Restore(Mode::Off);
+    m.ClickTimed(Mode::ActiveFor, 30, 0);
+    CHECK(m.StartUntil(now + kHour, now));  // replaces the timer, keeps the original previous mode
+    CHECK(m.Current() == Mode::ActiveUntil && m.Persistent() == Mode::Off && m.TimedMinutes() == 0);
+    CHECK(!m.Update(31 * kMin));  // the old timer's end no longer applies
+    CHECK(m.ClickTimed(Mode::InactiveFor, 15, 0));
+    CHECK(m.Current() == Mode::InactiveFor && m.UntilUtc() == 0 && m.Persistent() == Mode::Off);
+    CHECK(m.StartUntil(now + kHour, now));
+    CHECK(m.CancelTimed());
+    CHECK(m.Current() == Mode::Off);
+    CHECK(!m.CancelTimed());  // nothing running
+    CHECK(m.StartUntil(now + kHour, now));
+    CHECK(m.ClickActive());  // a persistent mode replaces it
+    CHECK(m.Current() == Mode::Active && m.UntilUtc() == 0);
+}
+
+TEST(mode_until_restore) {
+    constexpr uint64_t kHour = 36000000000ull;
+    const uint64_t now = 133000000000000000ull;
+    ModeMachine m;
+    m.Restore(Mode::Scheduled, now + kHour, now);
+    CHECK(m.Current() == Mode::ActiveUntil && m.Persistent() == Mode::Scheduled);
+    m.Restore(Mode::Off, now - kHour, now);  // already passed
+    CHECK(m.Current() == Mode::Off && m.UntilUtc() == 0);
+    m.Restore(Mode::Active, 0, now);  // none saved
+    CHECK(m.Current() == Mode::Active);
+}

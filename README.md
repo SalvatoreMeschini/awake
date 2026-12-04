@@ -23,7 +23,7 @@ it off and Windows goes back to normal.
 It's a single portable `.exe`: no installer, no runtime to install, no background service. It uses practically
 no CPU and very little memory, and it speaks 35 languages.
 
-![The tray menu, with the Active for submenu open (dark theme)](docs/tray-menu.png) ![The tray menu, with the Active for submenu open (light theme)](docs/tray-menu-light.png)
+![The tray menu, with the Active until submenu open (dark theme)](docs/tray-menu.png) ![The tray menu, with the Active until submenu open (light theme)](docs/tray-menu-light.png)
 
 ## Features
 
@@ -31,9 +31,9 @@ no CPU and very little memory, and it speaks 35 languages.
   - **green**: Awake is keeping the PC awake;
   - **amber**: it's keeping the PC awake for a while, or because your weekly schedule says so;
   - **red**: it isn't doing anything right now.
-- Keep the PC awake until you say otherwise (**Active**), for a set time (**Active for**), or on a weekly schedule. You can
-  also let it sleep normally for a while (**Inactive for**). When a timer runs out, Awake goes back to whatever
-  it was doing before.
+- Keep the PC awake until you say otherwise (**Active**), for a set time (**Active for**), until a date and time you
+  choose (**Active until**), or on a weekly schedule. You can also let it sleep normally for a while
+  (**Inactive for**). When a timer runs out, Awake goes back to whatever it was doing before.
 - You choose the times offered by **Active for** and **Inactive for**.
 - Several ways to keep the PC awake, including one that lets the screen turn off while downloads and backups keep
   running (see [Settings](#settings)).
@@ -73,6 +73,7 @@ Click the LED with either mouse button (or select it with the keyboard and press
 | Scheduled > Follow weekly schedule | Keeps the PC awake only at the times marked in your weekly schedule. |
 | Scheduled > Edit schedule... | Opens Settings on the Schedule tab. |
 | Active for | Keeps the PC awake for the time you pick, then goes back to the previous mode. |
+| Active until | Keeps the PC awake until a date and time, then goes back to the previous mode. The submenu offers your last three times at their next occurrence (*Today, 18:00*) and *Choose date and time...*, which opens a small window: pick the day (today or up to four weeks ahead), type the time the way you like (`18:00`, `1800`, `6 pm`) or step it in quarter hours with the arrow keys, and check the summary before you press *Start*. Shortcuts there take the end or the start of your scheduled active times. While it runs, the item shows the end time; click it in the submenu to stop early. It carries on after a restart as long as the time is still ahead. |
 | Inactive for | Lets the PC sleep normally for the time you pick, then goes back to the previous mode. |
 | Turn off the screen now | Turns the screen off a second later; any key or mouse movement turns it back on. Shown only when the method doesn't press keys (see *Keep awake* below), because a key press would turn the screen straight back on. |
 | Settings... | Opens the Settings window. |
@@ -219,7 +220,7 @@ Sun=09:00-17:00
 | | `SchemaVersion` | The file format version, written by Awake for future use. | `1` |
 | `[General]` | `Language` | The name of a file in the `languages` folder without `.ini` (`it`, `pt-BR`); `en` is built in. | Picked from your Windows display languages |
 | | `Theme` | `System`, `Light` or `Dark`. | `System` |
-| `[KeepAwake]` | `Mode` | `Off`, `Active` or `Scheduled`. The *Active for* and *Inactive for* timers are never saved. | `Active` |
+| `[KeepAwake]` | `Mode` | `Off`, `Active` or `Scheduled`. The *Active for* and *Inactive for* timers are never saved; *Active until* is saved in `ActiveUntil`. | `Active` |
 | | `Method` | `Input` (*Pretend I'm still using the PC*), `PowerRequest` (*Just keep the PC and screen on*), `SystemOnly` (*Keep the PC on, but let the screen turn off*) or `Both`. | `Input` |
 | | `Key` | `F13` to `F24`, `MouseNudge`, or a virtual-key code in hexadecimal such as `0x7E`. Keys that could cause trouble are refused. | `F15` |
 | | `FullKeyPress` | `1` sends a full key press instead of only the key release. | `0` |
@@ -227,6 +228,8 @@ Sun=09:00-17:00
 | | `PauseWhenLocked` | `1` lets the PC sleep while it's locked. | `0` |
 | | `OnlyOnAC` | `1` makes Awake do nothing on battery. | `0` |
 | | `Durations` | The *Active for* and *Inactive for* times as `hours:minutes`, separated by commas: up to 16, from `0:01` to `99:59`. Written only when it differs from the defaults. | 5, 15, 30, 45 min, 1, 2, 4, 6, 8, 12, 24 h |
+| | `ActiveUntil` | When the running *Active until* ends, in UTC: `2026-12-07T08:00Z`. `Mode` holds the mode it goes back to. Written only while it runs. | None |
+| | `RecentUntil` | The last three *Active until* times of day, most recent first: `18:00,09:00`. Written only when there are any. | None |
 | `[Schedule]` | `WorkDays` | The days that make up the working week, from `Mon`, `Tue`, `Wed`, `Thu`, `Fri`, `Sat`, `Sun`. The Work week button, *Copy to working days* and a new schedule use them. Written only when set. | From your Windows *Country or region* |
 | | `Mon` ... `Sun` | The marked times as `HH:MM-HH:MM` ranges separated by commas, on half hours (`24:00` is a valid end). Empty means nothing marked. When the section has any day keys, a missing day counts as empty. | 09:00-17:00 on working days |
 | `[Windows]` | `SettingsPos` | Where the Settings window was last closed: `x,y,width,height` in screen pixels. | Centred on the monitor with the mouse pointer |
@@ -235,6 +238,11 @@ Sun=09:00-17:00
 
 Want to build Awake yourself, find your way around the source code, or see how it keeps the PC awake? That's all in
 [DEVELOPMENT.md](https://github.com/salvatoremeschini/awake/blob/main/DEVELOPMENT.md).
+
+## What's new
+
+Each version's new features, changes and fixes are listed in
+[CHANGELOG.md](https://github.com/salvatoremeschini/awake/blob/main/CHANGELOG.md).
 
 ## Adding or improving a translation
 
